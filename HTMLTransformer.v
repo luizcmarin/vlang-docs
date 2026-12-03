@@ -13,6 +13,7 @@ struct HTMLTransformer {
 	area     string
 	slug     string
 	known    map[string]string // "area/pagina.md" -> "area/pagina.html"
+	alerts   map[string]string // tipo de quadro GitHub (NOTE, WARNING...) -> rotulo na lingua da pagina
 mut:
 	content string
 }
@@ -31,8 +32,44 @@ fn (mut t HTMLTransformer) add_main_class_to_first_h1() {
 	t.content = t.content.replace_once('<h1', '<h1 class="main"')
 }
 
+// add_tip_class_to_blockquotes estiliza as citacoes. Um quadro no formato do GitHub
+// (`> [!NOTE]` na primeira linha) ganha a classe do tipo e um titulo traduzido no lugar
+// da marca; uma citacao comum fica como "dica" com o Veasel.
 fn (mut t HTMLTransformer) add_tip_class_to_blockquotes() {
-	t.content = t.content.replace('<blockquote', '<blockquote class="tip"')
+	open := '<blockquote>
+<p>[!'
+	mut res := ''
+	mut rest := t.content
+	for {
+		i := rest.index('<blockquote>') or { break }
+		res += rest[..i]
+		rest = rest[i..]
+		mut kind := ''
+		if rest.starts_with(open) {
+			k := rest[open.len..].all_before(']')
+			if k in t.alerts {
+				kind = k
+			}
+		}
+		if kind == '' {
+			res += '<blockquote class="tip">'
+			rest = rest['<blockquote>'.len..]
+			continue
+		}
+		res += '<blockquote class="tip alert alert-${kind.to_lower()}">
+<p class="alert-title">${t.alerts[kind]}</p>
+'
+		rest = rest[open.len + kind.len + 1..]
+		if rest.starts_with('</p>
+') {
+			rest = rest['</p>
+'.len..] // marca sozinha num paragrafo
+		} else {
+			rest = '<p>' + rest.trim_left('
+')
+		}
+	}
+	t.content = res + rest
 }
 
 fn (mut t HTMLTransformer) prepare_v_and_c_code_for_playground() {

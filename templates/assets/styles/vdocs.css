@@ -257,6 +257,10 @@ html[data-theme="dark"] .icon-moon { display: none; }
   background: url("../images/brand/veasel-head.png") center / contain no-repeat;
 }
 .v-doc blockquote.tip > :last-child { margin-bottom: 0; }
+/* quadros no formato do GitHub: > [!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION] */
+.v-doc .alert-title { margin: 0 0 0.3em; font-weight: 700; color: var(--fg); }
+.v-doc blockquote.alert-note, .v-doc blockquote.alert-important { border-left-color: var(--primary); }
+.v-doc blockquote.alert-warning, .v-doc blockquote.alert-caution { background: var(--warn-bg); border-left-color: var(--warn-border); }
 .v-doc img { border-radius: 6px; }
 
 /* exemplos de codigo V: editor CodeMirror + botoes */

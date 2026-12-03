@@ -217,6 +217,11 @@ struct UI {
 	footer_source       string
 	notfound_title      string
 	notfound_text       string
+	alert_note          string
+	alert_tip           string
+	alert_important     string
+	alert_warning       string
+	alert_caution       string
 }
 
 // load_ui le i18n/<lingua>.toml de cada lingua. Chave faltando (campo vazio) e erro,

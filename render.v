@@ -205,6 +205,13 @@ fn (s Site) render_page(lang Lang, ui UI, ui_json_text string, pages []Page, pag
 		area:     page.area
 		known:    known
 		slug:     page.slug
+		alerts:   {
+			'NOTE':      ui.alert_note
+			'TIP':       ui.alert_tip
+			'IMPORTANT': ui.alert_important
+			'WARNING':   ui.alert_warning
+			'CAUTION':   ui.alert_caution
+		}
 	}
 	content := transformer.process()
 	edit_url := '${edit_base_url}/${page.src_lang}/${page.rel}'
