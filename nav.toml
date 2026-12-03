@@ -1,0 +1,82 @@
+# Ordem e titulos das secoes e paginas do portal.
+# Gerado por tools/sync.v na primeira importacao; a partir dai e editado a mao.
+# `pages` lista os nomes de arquivo (sem .md) de content/<lingua>/<secao>/, na ordem de exibicao.
+
+[[section]]
+id = "learn"
+title = { en = "Learn", pt-br = "Aprender" }
+pages = [
+    "introduction",
+    "installing-v-from-source",
+    "upgrading-v-to-latest-version",
+    "project-local-compiler-versions-with-vvmrc",
+    "the-default-compiler",
+    "packaging-v-for-distribution",
+    "getting-started",
+    "hello-world",
+    "running-a-project-folder-with-several-files",
+    "other-online-resources",
+]
+
+[[section]]
+id = "language"
+title = { en = "Language", pt-br = "Linguagem" }
+pages = [
+    "language-specification",
+    "comments",
+    "functions",
+    "symbol-visibility",
+    "variables",
+    "v-types",
+    "module-imports",
+    "statements-expressions",
+    "structs",
+    "unions",
+    "functions-2",
+    "references",
+    "constants",
+    "builtin-functions",
+    "modules",
+    "type-declarations",
+    "concurrency",
+    "json",
+    "protocol-buffers",
+    "orm",
+    "attributes",
+    "conditional-compilation",
+    "structs-with-reference-fields",
+    "sizeof-and-offsetof",
+    "limited-operator-overloading",
+    "atomics",
+    "global-variables",
+    "static-variables",
+    "other-v-features",
+    "appendix-i-keywords",
+    "appendix-ii-operators",
+]
+
+[[section]]
+id = "tools"
+title = { en = "Tools", pt-br = "Ferramentas" }
+pages = [
+    "testing",
+    "writing-documentation",
+    "tools",
+    "package-management",
+    "debugger",
+    "call-stack",
+    "trace",
+    "debugging",
+]
+
+[[section]]
+id = "advanced"
+title = { en = "Advanced Topics", pt-br = "Tópicos avançados" }
+pages = [
+    "memory-management",
+    "memory-unsafe-code",
+    "performance-tuning",
+    "cross-compilation",
+    "compiling-for-ios",
+    "v-and-c",
+]

@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "modules": {
+        "markdown": {
+            "requested": "markdown",
+            "resolved": "v0.0.0-20261001121257-55292d1aa5dc",
+            "revision": "55292d1aa5dc2ba79d53e3430306755a56d91b6b",
+            "url": "https://github.com/vlang/markdown",
+            "hash": "842ef88063f94c3e3a53ce6853cd88dcf53d6963c279141a6ca176a5aad37c04"
+        }
+    }
+}

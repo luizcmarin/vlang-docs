@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="@{lang.html_lang}" data-theme="dark">
+<head>
+@include 'partials/head.html'
+<title>@{title} - @{ui.site_title}</title>
+</head>
+<body data-lang="@{lang.code}" data-up="@{up}" data-page="@{page.area}/@{page.slug}">
+@include 'partials/header.html'
+<div class="layout">
+    <aside id="sidebar" class="sidebar">
+        <nav class="sidebar-sections" aria-label="@{ui.sections_nav}">
+            @for sl in sections
+            <a href="@{sl.url}"@{sl.current()}>@{sl.title}</a>
+            @end
+        </nav>
+        <nav aria-label="@{ui.pages_nav}">
+            <p class="sidebar-title">@{section_title}</p>
+            <ul class="tree">
+                @for t in tree
+                <li><a href="@{t.url}"@{t.current()}>@{t.title}@{t.badge(ui)}</a></li>
+                @end
+            </ul>
+        </nav>
+    </aside>
+    <div class="sidebar-scrim" hidden></div>
+
+    <main id="content" class="page-main">
+        <nav class="breadcrumb" aria-label="@{ui.breadcrumb}">
+            <ol>
+                <li><a href="@{up}index.html">@{ui.home}</a></li>
+                <li><a href="@{section_url}">@{section_title}</a></li>
+                <li><span aria-current="page">@{title}</span></li>
+            </ol>
+        </nav>
+        @{notice}
+        <article class="v-doc">
+@{content}
+        </article>
+        <div class="page-foot">
+            <a class="edit-link" href="@{edit_url}" target="_blank" rel="noreferrer">
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                @{ui.edit_on_github}
+            </a>
+        </div>
+        <nav class="prev-next" aria-label="@{ui.pages_nav}">
+            @if prev.has_url()
+            <a class="pn-prev" href="@{prev.url}" rel="prev"><span class="pn-desc">@{ui.prev_page}</span><span class="pn-title">@{prev.title}</span></a>
+            @end
+            @if next.has_url()
+            <a class="pn-next" href="@{next.url}" rel="next"><span class="pn-desc">@{ui.next_page}</span><span class="pn-title">@{next.title}</span></a>
+            @end
+        </nav>
+    </main>
+
+    <aside class="toc" aria-label="@{ui.on_this_page}">
+        @if toc.len > 0
+        <p class="toc-title">@{ui.on_this_page}</p>
+        <ul>
+            @for h in toc
+            <li class="toc-l@{h.level}"><a href="#@{h.id}">@{h.title}</a></li>
+            @end
+        </ul>
+        @end
+    </aside>
+</div>
+@include 'partials/footer.html'
+@include 'partials/scripts.html'
+</body>
+</html>

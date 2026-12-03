@@ -1,47 +1,86 @@
-# V Documentation Generator
+# Portal de documentacao do V (branch `portal`)
 
-![Screenshot](./screenshot.png)
+Gerador do portal bilingue (EN + PT-BR) da documentacao do V. Este branch parte do
+`generator` de [vlang/docs](https://github.com/vlang/docs), mas o conteudo nao e mais
+baixado do upstream a cada build: ele vive aqui, dividido em um arquivo por topico.
 
-A simple generator to create multi-page documentation from the
-original V [docs.md](https://github.com/vlang/v/blob/master/doc/docs.md)
+Plano completo: `notes/2026-12-02-plano-documentacao.md` no workspace.
 
-## External dependencies
+## Estrutura
 
-This project only requires V.  Best to
-[install it from source](https://github.com/vlang/v?tab=readme-ov-file#installing-v-from-source)
-if you don't already have it.
+| Caminho | O que e |
+|---|---|
+| `content/en/<secao>/<pagina>.md` | Paginas em ingles, importadas do `doc/docs.md` do V (uma por secao `##`) |
+| `content/pt-br/<secao>/<pagina>.md` | Traducoes, mesmo caminho do EN. Pagina sem traducao aparece em ingles com aviso e selo "EN" |
+| `nav.toml` | Secoes e ordem das paginas; titulos EN/PT-BR das secoes |
+| `i18n/{en,pt-br}.toml` | Textos da interface (menus, busca, avisos). Chave faltando ou sobrando e erro |
+| `main.v`, `content.v`, `render.v`, `search.v`, `HTMLTransformer.v`, `utils.v` | Gerador: `nav.toml` + `content/` + `i18n/` -> `output/` (HTML estatico) |
+| `mdutil/` | Funcoes de Markdown compartilhadas (titulos, ids de ancora, cercas de codigo) |
+| `tools/sync.v` | Importa e acompanha o `docs.md` do upstream |
+| `tools/check_links.v` | Confere links e `src` internos do site gerado |
+| `templates/` | `page.html`, `home.html`, `404.html`, `partials/`; `assets/` (CSS, JS, fontes Noto, logo, Veasel, CodeMirror) |
+| `.github/workflows/pages.yml` | Build e deploy no GitHub Pages do fork (so age depois de enviado e com o Pages ativado) |
 
+O site gerado tem esta forma (links relativos, funciona em qualquer subcaminho):
 
-## Contributing
-To setup the generator and contribute changes to it, do this once:
-```shell
-git clone --branch generator https://github.com/vlang/docs docs_generator/
-cd docs_generator/
-v install
 ```
-This will install all dependencies, and setup everything needed for you to generate
-the documentation on your computer.
+output/
+  index.html            escolhe a lingua (preferencia salva ou idioma do navegador) e redireciona
+  404.html              bilingue (usa --site-root para os caminhos)
+  en/ , pt-br/
+    index.html          home da lingua
+    search-index.json   indice de busca (carregado so na primeira busca)
+    <secao>/<pagina>.html
+  assets/
+```
 
+Cada pagina comeca com um cabecalho TOML:
 
-## Build the documentation
-To build the documentation, after the setup, run the following commands:
+```toml
++++
+title = "Structs"
+source = "docs.md#structs"        # de onde veio no upstream
+source_hash = "02f52bb540d3f2f4"  # hash da secao no momento da importacao (so no EN)
++++
+```
+
+Uma traducao em `content/pt-br/` usa `translation_of_hash` (o `source_hash` do EN que foi
+traduzido) em vez de `source_hash`. Se ele diferir do hash atual do EN, a pagina mostra
+"Esta traducao pode estar desatualizada".
+
+Titulo traduzido muda a ancora calculada. Para manter a ancora do original (os links entre
+paginas apontam para ela), escreva o id no titulo: `# Ola, Mundo {#hello-world}`.
+
+## Uso
+
+Requer o V (de preferencia o do fork, `../vlang/v.exe`) e `v install markdown`.
+
 ```shell
+# gerar o site em output/ (commit, hora e versao do V lidos de ../vlang; ou passe --commit, --commit-time, --vversion)
 v run .
-```
-This will download the latest version
-of [docs.md](https://github.com/vlang/v/edit/master/doc/docs.md),
-then it will regenerate the documentation from it, and save it in the `output`
-directory.
 
+# conferir os links internos
+v run tools/check_links.v output
 
-## Testing the output
-
-Use V to serve your local copy of the documentation.
-
-```shell
+# servir localmente (ex.: http://localhost:4001/)
 v -e 'import net.http.file; file.serve(folder: "output/")'
 ```
 
-The line of code executed will start a basic web server with the documentation created in the "outputs" folder.
+A saida e deterministica: mesma entrada e mesmos `--commit`/`--commit-time`/`--vversion` geram os mesmos bytes.
+No servidor use `--site-root /vlang-docs/` (so o `404.html` precisa de caminho absoluto).
 
-Access the documentation on your browser using this url http://localhost:4001/.
+## Acompanhar o upstream
+
+```shell
+# relatorio (nao grava nada): secoes novas, mudadas e removidas no docs.md
+v run tools/sync.v --docs ../vlang/doc/docs.md
+
+# grava secoes novas
+v run tools/sync.v --docs ../vlang/doc/docs.md --write
+
+# tambem regrava as que mudaram (cuidado: sobrescreve edicoes locais)
+v run tools/sync.v --docs ../vlang/doc/docs.md --write --update-changed
+```
+
+Por padrao, paginas que mudaram no upstream so sao listadas: elas podem ter edicoes locais
+e traducoes que nao devem ser perdidas.

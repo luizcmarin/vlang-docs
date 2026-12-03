@@ -1,594 +1,341 @@
-// Function to fetch and cache the file content
-async function fetchFileContent(file_url) {
-	try {
-		const response = await fetch(file_url);
-		if (!response.ok) {
-			throw new Error('Network response was not ok ' + response.statusText);
-		}
-		return await response.text();
-	} catch (error) {
-		console.error('Failed to fetch file content:', error);
-		return '';
-	}
-
-}
-
-
-var vdocs = {
-	config: {
-		url_docs_md_original: 'https://github.com/vlang/v/blob/master/doc/docs.md',
-		url_docs_md_full_source: 'https://docs.vlang.io/assets/docs.md',
-		url_playground: 'https://play.vlang.io'
-	},
-	hydrate: function(){
-		this.ui.hydrateTheme();
-		this.ui.hydrateSidebar();
-		this.ui.hydrateSearch();
-		vdocs.examples.init();
-	},
-};
-
-vdocs.ui = {
-	btnChangeTheme: null,
-	currentTheme: 'dark',
-
-	tocPanel: null,
-	sidebar: null,
-	hydrateSidebar: function(){
-		this.sidebar = document.getElementById("sidebar-main");
-		this.tocPanel = document.getElementById("topics");
-
-		document.querySelector(".sidebar-open-btn").addEventListener("click", (event) => {
-			this.sidebar.style.setProperty('display', 'block')
-		})
-
-		document.querySelector(".sidebar-close-btn").addEventListener("click", (event) => {
-			this.sidebar.style.setProperty('display', 'none')
-		})
-
-		//scroll to show selected topic
-		const target = document.querySelector('.nav-entry.is-selected');
-		target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-	},
-	hydrateTheme: function(){
-		this.btnChangeTheme = document.querySelector("header .change-theme");
-		this.currentTheme = document.querySelector("html").getAttribute("data-theme");
-
-		const theme = localStorage.getItem("theme");
-		if (theme) {
-			this.setTheme(theme);
-		} else {
-			this.setTheme(this.currentTheme);
-		}
-
-
-		this.btnChangeTheme.addEventListener("click", () => {
-			const new_theme = this.currentTheme =='dark' ? 'light': 'dark';
-			localStorage.setItem("theme", new_theme);
-			this.setTheme(new_theme);
-		});
-	},
-	setTheme: function(newTheme) {
-		this.currentTheme = newTheme;
-		document.querySelector("html").setAttribute("data-theme", newTheme);
-		const svgSun = this.btnChangeTheme.querySelector(".sun");
-		const svgMoon = this.btnChangeTheme.querySelector(".moon");
-		if (newTheme === "dark") {
-			svgSun.style.display = "block";
-			svgMoon.style.display = "none";
-		} else {
-			svgSun.style.display = "none";
-			svgMoon.style.display = "block";
-		}
-
-		vdocs.examples.onThemeChanged(newTheme);
-
-	},
-	searchInput: null,
-	searchResults: null,
-	searchVisible: false,
-	hydrateSearch: function(){
-		// Initialize the search functionality when the DOM is fully loaded
-		this.searchInput = document.getElementById('search-input');
-
-		const searchKeys = document.getElementById('search-kb-shortcut');
-		searchKeys.innerHTML = (navigator.platform.includes('Mac') ? '⌘' : 'Ctrl') + '&nbsp;K';
-
-		var handleDocKey = (e)=>{
-			const key = event.key; // const {key} = event; in ES6+
-			if (key === "Escape") {
-				this.hideSearchResults();
-			}
-		};
-
-		const closeBtn = document.getElementById('search-results-close');
-		closeBtn.addEventListener('click', (event) => {
-			event.preventDefault();
-			this.hideSearchResults();
-		});
-
-		document.addEventListener('keydown', (event) => {
-
-			if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
-				event.preventDefault();
-				this.searchInput.value = '';
-				this.searchInput.focus();
-			}else if (event.key === "Escape" && this.searchVisible) {
-				event.preventDefault();
-				this.hideSearchResults();
-			}
-		});
-
-		this.searchResults = document.getElementById('search-results');
-		this.searchResultsContainer = document.getElementById('search-result-container');
-
-		this.searchInput.onfocus = () => searchKeys.style.display = 'none';
-		this.searchInput.onblur = () => searchKeys.style.display = 'block';
-		this.searchInput.onkeydown = (event) => {
-
-			if (event.key === 'Enter') {
-				this.handleSearch();
-			} else if (event.key === 'Escape') {
-				if (this.searchResults.style.display === 'none') {
-					this.searchInput.blur();
-					return
-				}
-				this.hideSearchResults();
-			}
-		};
-
-		document.getElementById('search-button').addEventListener('click', (evt)=>{
-			this.handleSearch();
-		});
-
-		window.onbeforeunload = () => {
-			this.hideSearchResults("none");
-		};
-	},
-	helperGetLinkToSection: function(section){
-
-		const fixed_url = vdocs.titles_to_fnames[ section ];
-		if (fixed_url) { return fixed_url; }
-
-		const existing_html_page = vdocs.fnames[ section ];
-		if (existing_html_page) { return existing_html_page; }
-
-		// try with a simpler normalized version of the section title:
-		const slug = section.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '');
-
-		const sfixed_url = vdocs.titles_to_fnames[ slug ];
-		if (sfixed_url) { return sfixed_url; }
-
-		const sexisting_html_page = vdocs.fnames[ slug ];
-		if (sexisting_html_page) { return sexisting_html_page; }
-
-		// probably a 3rd level or lower title, that currently has no reverse mapping; redirect to the main docs.md:
-		return vdocs.config.url_docs_md_original + '#' + slug;
-	},
-	hideSearchResults: function(){
-		this.searchVisible = false;
-
-		this.sidebar.classList.remove("search-results-open");
-	},
-	handleSearch: function(){
-		vdocs.search.topic( this.searchInput.value,  (items) => this.showSearchResults(items) );
-
-	},
-	showSearchResults: function(items){
-
-		if (typeof items === 'string') {
-			return items;
-		}
-
-		let rows = items.map(item => {
-			const sectionLink = this.helperGetLinkToSection(item.section);
-
-			return `
-				<div class="nav-entry is-search-result">
-					<a href="${sectionLink}" class="nav-entry-link">${item.section}</a>
-					<p class="nav-entry-text">${item.snippet}</p>
-				</div>`;
-		}).join('');
-
-		this.searchVisible = true;
-		this.searchResultsContainer.innerHTML = rows;
-		this.sidebar.classList.add("search-results-open");
-	},
-
-};
-
-vdocs.search = {
-	source_cache: null,
-
-	topic: function(query, onDone){
-
-		if(!this.source_cache){
-			console.log('loading docs cache from "%s"...', vdocs.config.url_docs_md_full_source);
-			fetch(vdocs.config.url_docs_md_full_source).then((resp)=>{
-				return resp.text();
-			}).then((data)=>{
-				this.source_cache = data;
-				this.findTopic(query, onDone);
-			}).catch(function (err) {
-				// There was an error
-				console.warn('Failed to fetch search source.', err);
-			});
-
-			return;
-		}
-
-		this.findTopic(query, onDone);
-	},
-	findTopic: function(query, onDone){
-		if (!this.source_cache) {
-			return 'File content not loaded. Please try again later.';
-		}
-
-		const sections = this.parseMarkdown(this.source_cache);
-		const results = [];
-		const regex = new RegExp(query, 'gi');
-
-		for (const section in sections) {
-			const sectionContent = sections[section].join('\n');
-			const match = sectionContent.match(regex);
-			if (match) {
-				results.push({ section, snippet: this.getSnippet(sectionContent, match[0]) });
-			}
-		}
-
-		// Filter out the "Table of Contents" section
-		if(onDone){
-			let items = results.filter(result => result.section.toLowerCase() !== 'table of contents');
-			onDone(items);
-		}
-
-	},
-	// Function to parse the markdown content and create a map of sections
-	parseMarkdown: function(content) {
-		const lines = content.split('\n');
-		const sections = {};
-		let currentSection = '';
-
-		lines.forEach(line => {
-			const sectionMatch = line.match(/^##+\s+(.+)/); // Match headers (##, ###, etc.)
-			if (sectionMatch) {
-				currentSection = sectionMatch[1];
-				sections[currentSection] = [];
-			} else if (currentSection) {
-				sections[currentSection].push(line);
-			}
-		});
-
-		return sections;
-	},
-
-	// Function to get a snippet of text around the first match
-	getSnippet: function(content, match) {
-		const index = content.indexOf(match);
-		const snippetLength = 100;
-		const start = Math.max(index - snippetLength / 2, 0);
-		const end = Math.min(index + snippetLength / 2, content.length);
-		return content.substring(start, end).replace(/\n/g, ' ') + '...';
-	}
-
-
-
-};
-
 /*
-	Uses Codemirror 6 with new `V` mode implemented in "cm-lang-v.js".
-	https://codemirror.net/docs/
-*/
-vdocs.examples = {
-	items: [],
-	init: function(){
-		CodeMirror.defineMode("v", vdocs_init_mode);
+ * Comportamento do portal de documentacao do V.
+ * Sem dependencias externas alem do CodeMirror 5 (servido pelo proprio site).
+ * Os textos traduzidos vem de window.vdocsI18n (gerado pelo build, por lingua).
+ */
+(function () {
+	"use strict";
 
-		let items = document.querySelectorAll('.language-v');
+	var I18N = window.vdocsI18n || {};
+	var body = document.body;
+	var html = document.documentElement;
+	var UP = body.getAttribute("data-up") || "";
+	var PLAYGROUND = "https://play.vlang.io/?base64=";
 
-		for(let el of items){
-			this.createEditor(el);
+	function $(sel, root) { return (root || document).querySelector(sel); }
+	function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+	function store(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* modo privado */ } }
+	function escapeHtml(s) {
+		return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+	}
+
+	/* ------------------------------------------------------------- tema */
+	var editors = [];
+
+	function currentTheme() { return html.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+
+	function setTheme(theme) {
+		html.setAttribute("data-theme", theme);
+		editors.forEach(function (ed) { ed.setOption("theme", theme); });
+	}
+
+	function initTheme() {
+		var btn = $(".theme-btn");
+		if (btn) {
+			btn.addEventListener("click", function () {
+				var next = currentTheme() === "dark" ? "light" : "dark";
+				store("theme", next);
+				setTheme(next);
+			});
 		}
-	},
-	onThemeChanged: function(theme){
-		for(let item of this.items){
-			item[1].setOption("theme", theme);
+	}
+
+	/* ----------------------------------------------------------- idioma */
+	function initLang() {
+		$all(".lang-switch a").forEach(function (a) {
+			a.addEventListener("click", function () { store("lang", a.getAttribute("data-lang")); });
+		});
+	}
+
+	/* ------------------------------------------------------------- menu */
+	function initSidebar() {
+		var btn = $(".menu-btn");
+		var scrim = $(".sidebar-scrim");
+		var sidebar = $("#sidebar");
+		if (!btn || !sidebar) { return; }
+
+		function setOpen(open) {
+			body.classList.toggle("sidebar-open", open);
+			btn.setAttribute("aria-expanded", open ? "true" : "false");
+			if (scrim) { scrim.hidden = !open; }
 		}
-	},
-	createEditor: function(el){
-		//Old codemirror docs https://marijnhaverbeke.nl/blog/codemirror-mode-system.html
-
-		const code  = el.textContent;
-		el.classList.add('v-code-example');
-		el.innerHTML = `<div class='v-code-example-header'>
-
-		<div class="v-code-btn-run v-code-btn" title="Try it in the V Playground..." role="button">
-		  <svg class="run-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-			<g clip-path="url(#clip0_14_12)">
-			  <path d="M14.0548 8.75068L3.25542 14.9857C2.92209 15.1782 2.50542 14.9376 2.50542 14.5527L2.50542 2.08263C2.50542 1.69774 2.92208 1.45717 3.25542 1.64962L14.0548 7.88465C14.3881 8.0771 14.3881 8.55823 14.0548 8.75068Z"
-					fill="#659360" fill-opacity="0.2" stroke="#659360"/>
-			</g>
-			<defs>
-			  <clipPath id="clip0_14_12">
-				<rect width="16" height="16" fill="white"/>
-			  </clipPath>
-			</defs>
-		  </svg> Try it...
-		</div>
-		<div class="v-code-btn-copy v-code-btn" title="Copy code..." role="button">
-			<svg height="16px" viewBox="0 0 24 24" width="16px" xmlns="http://www.w3.org/2000/svg" data-name="Layer 1">
-			<path d="M21 5.4A2.4 2.4 0 0 0 18.6 3H5.4A2.4 2.4 0 0 0 3 5.4v15.2A2.4 2.4 0 0 0 5.4 23h13.2a2.4 2.4 0 0 0 2.4-2.4V5.4Z" fill="#5D87BF" fill-opacity=".16" stroke="#5D87BF" stroke-width="1.5" stroke-miterlimit="10" stroke-linecap="round"/><path d="M15.2 1H8.8a.8.8 0 0 0-.8.8v2.4a.8.8 0 0 0 .8.8h6.4a.8.8 0 0 0 .8-.8V1.8a.8.8 0 0 0-.8-.8Z" fill="#5D87BF" stroke="#5D87BF" fill-opacity="0.2" stroke-width="1" stroke-miterlimit="10"/>
-			<path d="M16 3h2.6A2.4 2.4 0 0 1 21 5.4v15.2a2.4 2.4 0 0 1-2.4 2.4H5.4A2.4 2.4 0 0 1 3 20.6V5.4A2.4 2.4 0 0 1 5.4 3H8" stroke="#5D87BF" stroke-width="1" fill="none" stroke-miterlimit="10" stroke-linecap="round"/>
-			</svg>
-		</div>
-		</div>`;
-
-		let editor = CodeMirror(el, {
-			value: code,
-			theme: 	vdocs.ui.currentTheme,
-			mode: 'v',
-			lineNumbers: false,
-			readOnly: false
+		btn.addEventListener("click", function () { setOpen(!body.classList.contains("sidebar-open")); });
+		if (scrim) { scrim.addEventListener("click", function () { setOpen(false); }); }
+		sidebar.addEventListener("click", function (e) {
+			if (e.target.closest && e.target.closest("a")) { setOpen(false); }
+		});
+		document.addEventListener("keydown", function (e) {
+			if (e.key === "Escape" && body.classList.contains("sidebar-open")) { setOpen(false); btn.focus(); }
 		});
 
-
-		this.items.push([el, editor]);
-
-		el.querySelector('.v-code-btn-run').addEventListener('click', (evt)=>{
-
-			const code = editor.getValue();
-			const b64 = btoa(code);
-			const url = "https://play.vlang.io/?base64=" + encodeURIComponent(b64);
-
-			window.open(url, "_blank");
-
-			return;
-
-		});
-		el.querySelector('.v-code-btn-copy').addEventListener('click', (evt)=>{
-			let code = editor.getValue();
-			navigator.clipboard.writeText(code);
-		});
-	},
-	run: function(el, editor){
-		const data = new FormData();
-
-		//Old server https://play.vosca.dev/ is defunc
-
-		let code = editor.getValue();
-		data.append('code', code);
-
-		//Attempt to use play.vlang.io but cloudflare doesnt play nice here...
-		fetch('https://play.vlang.io/run_test', {
-			method: 'POST',
-			mode: 'no-cors',
-			headers: {
-				'Host': 'play.vlang.io',
-				'Accept': '*/*',
-				'User-Agent': 'curl/8.4.0'
-			},
-			body: data,
-		}).then((response) => {
-			console.log(response);
-			response.headers.forEach(function(val, key) { console.log(key + ' -> ' + val); });
-
-			return response.json()
-		}).then((data) => {
-			console.log(data);
-		})
-		.catch((error) => {
-			console.log(error);
-		});
-
-	},
-
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-	vdocs.hydrate();
-});
-
-function vdocs_init_mode(config){
-	//Creates a CM5 Language Mode
-	//Deprecated, replaced with CM6 Language Mode in cm-lang-v.js
-
-	//Keywords
-	var A = new Set([
-		"as", "asm", "assert", "atomic", "break", "const", "continue", "defer", "else", "enum", "fn", "for", "go", "goto", "if", "import", "in", "interface", "is", "isreftype", "lock", "match", "module", "mut", "none", "or", "pub", "return", "rlock", "select", "shared", "sizeof", "static", "struct", "spawn", "type", "typeof", "union", "unsafe", "volatile", "__global", "__offsetof",
-	]);
-	//Atoms
-	var B = new Set(["true", "false", "nil", "print", "println", "exit", "panic", "error", "dump"]);
-
-	//builtin
-	var W = new Set(["bool", "string", "i8", "i16", "int", "i64", "i128", "u8", "u16", "u32", "u64", "u128", "rune", "f32", "f64", "isize", "usize", "voidptr", "any"]);
-
-	var N = new Set(["sql", "chan", "thread"]);
-
-	const VATTRS = [
-		"params",	"noinit",	"required",	"skip",
-		"assert_continues",	"unsafe", "manualfree", "heap",
-		"nonnull", "primary", "inline", "direct_array_access", "live", "flag",
-		"noinline", "noreturn", "typedef", "console", "sql", "table",
-		"deprecated", "deprecated_after", "export", "callconv",
-	];
-
-	let U = "[\\w_]+";
-	let Y = `(${U}: ${U})`;
-
-	//RegEx to match attributes
-	let Q = new RegExp(`^(${VATTRS.join("|")})]$`);
-	let G = new RegExp(`^(${VATTRS.join("|")}(; ?)?){2,}]$`);
-	let Z = new RegExp(`^${Y}]$`);
-	let J = new RegExp(`^((${Y})(; )?){2,}]$`);
-	let X = new RegExp(`^if ${U} \\??]`);
-
-var y;
-	let e = (y = config.indentUnit) != null ? y : 0;
-	let t = /[+\-*&^%:=<>!?|\/]/;
-	let n = null;
-
-	function r(i) {
-		return i.eatWhile(/[\w$_\xa1-\uffff]/), i.current();
+		// so no desktop: no mobile a sidebar comeca fechada e o topo (secoes) deve ficar visivel
+		var desktop = window.matchMedia("(min-width: 901px)").matches;
+		var current = $("[aria-current]", sidebar.querySelector(".tree"));
+		if (desktop && current && sidebar.scrollHeight > sidebar.clientHeight) {
+			sidebar.scrollTop = Math.max(0, current.offsetTop - sidebar.clientHeight / 3);
+		}
 	}
-	function a(i, o) {
-		return i.match("}") ? ((o.tokenize = g(o.context.stringQuote)), "end-interpolation") : ((o.tokenize = tokenBase), o.tokenize(i, o));
+
+	/* -------------------------------------------- "Nesta pagina" (spy) */
+	function initToc() {
+		var links = $all(".toc a");
+		if (!links.length || !("IntersectionObserver" in window)) { return; }
+		var byId = {};
+		links.forEach(function (a) { byId[decodeURIComponent(a.getAttribute("href").slice(1))] = a; });
+		var heads = Object.keys(byId).map(function (id) { return document.getElementById(id); }).filter(Boolean);
+		var visible = {};
+
+		function update() {
+			var active = null;
+			for (var i = 0; i < heads.length; i++) {
+				if (visible[heads[i].id]) { active = heads[i].id; break; }
+			}
+			if (active === null) { return; }
+			links.forEach(function (a) { a.classList.remove("is-active"); });
+			byId[active].classList.add("is-active");
+		}
+		var io = new IntersectionObserver(function (entries) {
+			entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
+			update();
+		}, { rootMargin: "-72px 0px -70% 0px" });
+		heads.forEach(function (h) { io.observe(h); });
 	}
-	function d(i, o) {
-		let s = i.next();
-		if (s === " ") return (o.tokenize = g(o.context.stringQuote)), o.tokenize(i, o);
-		if (s === ".") return "operator";
-		let h = r(i);
-		if (h[0].toLowerCase() === h[0].toUpperCase()) return (o.tokenize = g(o.context.stringQuote)), o.tokenize(i, o);
-		let c = i.next();
-		return i.backUp(1), c === "." ? (o.tokenize = d) : (o.tokenize = g(o.context.stringQuote)), "variable";
-	}
-	function p(i, o) {
-		let s = i.next();
-		return s === "$" && i.eat("{") ? ((o.tokenize = a), "start-interpolation") : s === "$" ? ((o.tokenize = d), "start-interpolation") : "string";
-	}
-	function g(i) {
-		return function (o, s) {
-			(s.context.insideString = !0), (s.context.stringQuote = i);
-			let h = "",
-				c = !1,
-				x = !1;
-			for (; (h = o.next()) != null; ) {
-				if (h === i && !c) {
-					x = !0;
-					break;
+
+	/* ------------------------------------------------------------ busca */
+	var search = {
+		input: null, panel: null, kbd: null,
+		entries: null, loading: false, results: [], active: -1, timer: 0,
+
+		init: function () {
+			this.input = $("#search-input");
+			this.panel = $("#search-panel");
+			this.kbd = $("#search-kbd");
+			if (!this.input || !this.panel) { return; }
+			var self = this;
+
+			if (this.kbd) { this.kbd.textContent = (navigator.platform || "").indexOf("Mac") >= 0 ? "⌘ K" : "Ctrl K"; }
+
+			this.input.addEventListener("input", function () {
+				clearTimeout(self.timer);
+				self.timer = setTimeout(function () { self.run(); }, 80);
+			});
+			this.input.addEventListener("focus", function () {
+				if (self.input.value.trim()) { self.run(); }
+			});
+			this.input.addEventListener("keydown", function (e) { self.onKey(e); });
+			document.addEventListener("keydown", function (e) {
+				if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+					e.preventDefault();
+					self.input.focus();
+					self.input.select();
 				}
-				if (h === "$" && !c && o.eat("{")) return (s.tokenize = p), o.backUp(2), "string";
-				if (h === "$" && !c) return (s.tokenize = p), o.backUp(1), "string";
-				c = !c && h === "\\";
+			});
+			document.addEventListener("click", function (e) {
+				if (!e.target.closest || !e.target.closest(".search")) { self.close(); }
+			});
+		},
+
+		norm: function (s) {
+			// minusculas e sem acentos, preservando o tamanho (indices do snippet batem)
+			return s.replace(/[^\u0000-\u007f]/g, function (c) { return c.normalize("NFD").charAt(0); }).toLowerCase();
+		},
+
+		load: function (done) {
+			var self = this;
+			if (this.entries) { return done(); }
+			if (this.loading) { return; }
+			this.loading = true;
+			this.message(I18N.search_loading || "...");
+			fetch(UP + "search-index.json").then(function (r) {
+				if (!r.ok) { throw new Error(r.status); }
+				return r.json();
+			}).then(function (list) {
+				list.forEach(function (e) {
+					e.nt = self.norm(e.t);
+					e.np = self.norm(e.p);
+					e.nx = self.norm(e.x);
+				});
+				self.entries = list;
+				self.loading = false;
+				done();
+			}).catch(function () {
+				self.loading = false;
+				self.message("Error");
+			});
+		},
+
+		run: function () {
+			var self = this;
+			var q = this.norm(this.input.value.trim());
+			if (!q) { return this.close(); }
+			this.load(function () { self.query(q); });
+		},
+
+		query: function (q) {
+			var terms = q.split(/\s+/).filter(Boolean);
+			var out = [];
+			this.entries.forEach(function (e) {
+				var score = 0;
+				for (var i = 0; i < terms.length; i++) {
+					var t = terms[i];
+					var inTitle = e.nt.indexOf(t) >= 0;
+					var inPage = e.np.indexOf(t) >= 0;
+					var at = e.nx.indexOf(t);
+					if (!inTitle && !inPage && at < 0) { return; }
+					score += (inTitle ? 10 : 0) + (inPage ? 3 : 0) + (at >= 0 ? 2 : 0);
+				}
+				if (e.nt === q) { score += 20; }
+				out.push({ e: e, score: score });
+			});
+			out.sort(function (a, b) { return b.score - a.score; });
+			this.results = out.slice(0, 30).map(function (r) { return r.e; });
+			this.render(terms, q);
+		},
+
+		snippet: function (e, terms) {
+			var at = -1;
+			for (var i = 0; i < terms.length && at < 0; i++) { at = e.nx.indexOf(terms[i]); }
+			if (at < 0) { return ""; }
+			var start = Math.max(0, at - 50);
+			var raw = e.x.substr(start, 170);
+			return (start > 0 ? "…" : "") + this.mark(raw, terms) + "…";
+		},
+
+		mark: function (text, terms) {
+			var n = this.norm(text);
+			var flags = new Array(text.length);
+			terms.forEach(function (t) {
+				var from = 0, i;
+				while ((i = n.indexOf(t, from)) >= 0) {
+					for (var k = i; k < i + t.length; k++) { flags[k] = true; }
+					from = i + t.length;
+				}
+			});
+			var out = "", open = false;
+			for (var j = 0; j < text.length; j++) {
+				if (flags[j] && !open) { out += "<mark>"; open = true; }
+				if (!flags[j] && open) { out += "</mark>"; open = false; }
+				out += escapeHtml(text.charAt(j));
 			}
-			return (x || c) && (s.tokenize = tokenBase), (s.context.insideString = !1), (s.context.stringQuote = null), "string";
-		};
-	}
-	function f(i, o) {
-		let s = !1,
-			h;
-		for (; (h = i.next()); ) {
-			if (h === "/" && s) {
-				o.tokenize = tokenBase;
-				break;
+			return out + (open ? "</mark>" : "");
+		},
+
+		render: function (terms, q) {
+			var self = this;
+			if (!this.results.length) {
+				return this.message((I18N.search_no_results || "No results for") + " “" + escapeHtml(this.input.value.trim()) + "”");
 			}
-			s = h === "*";
-		}
-		return "comment";
-	}
-	function b(state, column, type) {
-		return (state.context = new vState(state.indention, column, type, null, state.context));
-	}
-	function m(state) {
-		if (!state.context.prev) return;
-		let o = state.context.type;
-		return (o === ")" || o === "]" || o === "}") && (state.indention = state.context.indentation), (state.context = state.context.prev), state.context;
-	}
+			var rows = this.results.map(function (e, i) {
+				var badge = e.e ? ' <span class="badge-en">' + escapeHtml(I18N.search_en_only || "EN") + "</span>" : "";
+				return '<a class="search-result" id="sr-' + i + '" role="option" href="' + escapeHtml(UP + e.u) + '">' +
+					'<span class="sr-title">' + self.mark(e.t, terms) + badge + "</span>" +
+					(e.t !== e.p ? '<span class="sr-page">' + escapeHtml(e.p) + "</span>" : "") +
+					'<span class="sr-snippet">' + self.snippet(e, terms) + "</span></a>";
+			}).join("");
+			this.panel.innerHTML = rows + '<div class="search-foot">' + escapeHtml(I18N.search_hint || "") + "</div>";
+			this.panel.setAttribute("role", "listbox");
+			this.panel.hidden = false;
+			this.active = -1;
+		},
 
-	function tokenBase(stream, state) {
-		let s = stream.next();
-		if (s === null) return null;
+		message: function (html_) {
+			this.panel.removeAttribute("role");
+			this.panel.innerHTML = '<div class="search-msg">' + html_ + "</div>";
+			this.panel.hidden = false;
+		},
 
-		if (state.context.insideString && s === "}") return stream.eat("}"), (state.tokenize = g(state.context.stringQuote)), "end-interpolation";
+		close: function () { this.panel.hidden = true; this.active = -1; },
 
-		//Is literal string...
-		if (s === '"' || s === "'" || s === "`") return (state.tokenize = g(s)), state.tokenize(stream, state);
+		setActive: function (i) {
+			var items = $all(".search-result", this.panel);
+			if (!items.length) { return; }
+			if (this.active >= 0 && items[this.active]) { items[this.active].classList.remove("is-active"); }
+			this.active = (i + items.length) % items.length;
+			var el = items[this.active];
+			el.classList.add("is-active");
+			el.scrollIntoView({ block: "nearest" });
+			this.input.setAttribute("aria-activedescendant", el.id);
+		},
 
-		//Is operator
-		if (s === "." && !stream.match(/^[0-9]+([eE][\-+]?[0-9]+)?/)) return "operator";
-
-		//Is attribute?
-		if (s === "[" && (stream.match(Q) || stream.match(Z) || stream.match(G) || stream.match(J) || stream.match(X))) return "attribute";
-
-		if (/[\d.]/.test(s)) return s === "0" ? stream.match(/^[xX][0-9a-fA-F_]+/) || stream.match(/^o[0-7_]+/) || stream.match(/^b[0-1_]+/) : stream.match(/^[0-9_]*\.?[0-9_]*([eE][\-+]?[0-9_]+)?/), "number";
-
-		if (/[\[\]{}(),;:.]/.test(s)) return (n = s), null;
-
-		if (s === "/") {
-			if (stream.eat("*")) return (state.tokenize = f), f(stream, state);
-			if (stream.eat("/")) return stream.skipToEnd(), "comment";
-		}
-
-		if (t.test(s)) return stream.eatWhile(t), "operator";
-		if (s === "@") return r(stream), "at-identifier";
-		if (s === "$") {
-			let M = r(stream).slice(1);
-			return A.has(M) ? "keyword" : "compile-time-identifier";
-		}
-		stream.backUp(2);
-		let h = stream.next() === ".";
-		stream.next();
-
-		let c = r(stream);
-		if ((c === "import" && (state.context.expectedImportName = !0), A.has(c) || N.has(c))) return "keyword";
-		if (B.has(c)) return "atom";
-		if (W.has(c)) return "builtin";
-		if (c.length > 0 && c[0].toUpperCase() === c[0]) return "type";
-		let x = stream.peek();
-		if (x === "(" || x === "<") return "function";
-		if (x === "[") {
-			stream.next();
-			let M = stream.next();
-			if ((stream.backUp(2), M != null && M.match(/[A-Z]/i))) return "function";
-		}
-		return h
-			? "property"
-			: state.context.expectedImportName && stream.peek() != "."
-			? ((state.context.expectedImportName = !1), state.context.knownImports === void 0 && (state.context.knownImports = new Set()), state.context.knownImports.add(c), "import-name")
-			: state.context.knownImports.has(c) && stream.peek() == "."
-			? "import-name"
-			: "variable";
-	}
-
-	class vState {
-		constructor(e, t, n, r, l) {
-			this.indentation = e;
-			this.column = t;
-			this.type = n;
-			this.align = r;
-			this.prev = l;
-			this.insideString = !1;
-			this.stringQuote = null;
-			this.expectedImportName = !1;
-			this.knownImports = new Set();
+		onKey: function (e) {
+			if (e.key === "Escape") {
+				if (!this.panel.hidden) { this.close(); } else { this.input.blur(); }
+			} else if (e.key === "ArrowDown") {
+				e.preventDefault();
+				if (this.panel.hidden) { this.run(); } else { this.setActive(this.active + 1); }
+			} else if (e.key === "ArrowUp") {
+				e.preventDefault();
+				this.setActive(this.active - 1);
+			} else if (e.key === "Enter") {
+				var items = $all(".search-result", this.panel);
+				var target = items[this.active >= 0 ? this.active : 0];
+				if (target) { e.preventDefault(); window.location.href = target.getAttribute("href"); }
+			}
 		}
 	};
 
-	let vMode = {
-		indent: function (stream, state) {
-			if ((stream.tokenize !== l && stream.tokenize != null) || stream.context.type == "top") return 0;
-			let s = stream.context,
-				c = state.charAt(0) === s.type;
-			return s.align ? s.column + (c ? 0 : 1) : s.indentation + (c ? 0 : e);
-		},
-		token: function (stream, state) {
-			let s = state.context;
-			if ((stream.sol() && (s.align == null && (s.align = !1), (state.indention = stream.indentation()), (state.startOfLine = !0)), stream.eatSpace())) return null;
-			n = null;
-			let h = (state.tokenize || tokenBase)(stream, state);
-			return (
-				h === "comment" ||
-					(s.align == null && (s.align = !0),
-					n === "{" ? b(state, stream.column(), "}") : n === "[" ? b(state, stream.column(), "]") : n === "(" ? b(state, stream.column(), ")") : ((n === "}" && s.type === "}") || n === s.type) && m(state),
-					(state.startOfLine = !1)),
-				h
-			);
-		},
-		electricChars: "{}):",
-		closeBrackets: "()[]{}''\"\"``",
-		fold: "brace",
-		blockCommentStart: "/*",
-		blockCommentEnd: "*/",
-		lineComment: "//",
-		startState: function () {
-			return { tokenize: null, context: new vState(0, 0, "top", !1), indention: 0, startOfLine: !0 };
-		},
-	};
+	/* ------------------------------------------- exemplos de codigo (V) */
+	var ICON_RUN = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.05 8.75 3.26 14.99c-.34.19-.75-.05-.75-.44V2.08c0-.39.42-.63.75-.44l10.8 6.24c.33.19.33.67 0 .87z" stroke-width="1.2"/></svg>';
+	var ICON_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2" stroke-width="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" stroke-width="2"/></svg>';
 
-	return vMode;
+	function toBase64(text) {
+		var bytes = new TextEncoder().encode(text);
+		var bin = "";
+		bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+		return btoa(bin);
+	}
 
+	function createEditor(el) {
+		var code = el.textContent.replace(/\n$/, "");
+		el.classList.add("v-code-example");
+		el.textContent = "";
 
+		var header = document.createElement("div");
+		header.className = "v-code-example-header";
+		header.innerHTML =
+			'<button type="button" class="v-code-btn v-code-btn-run" title="' + escapeHtml(I18N.code_try_title || "") + '">' +
+			ICON_RUN + "<span>" + escapeHtml(I18N.code_try || "Try it") + "</span></button>" +
+			'<button type="button" class="v-code-btn v-code-btn-copy" title="' + escapeHtml(I18N.code_copy_title || "") + '" aria-label="' + escapeHtml(I18N.code_copy_title || "") + '">' +
+			ICON_COPY + '<span class="v-code-copy-label"></span></button>';
+		el.appendChild(header);
 
-}
+		var editor = CodeMirror(el, {
+			value: code,
+			theme: currentTheme(),
+			mode: "v",
+			lineNumbers: false,
+			readOnly: false,
+			viewportMargin: Infinity
+		});
+		editors.push(editor);
 
+		$(".v-code-btn-run", el).addEventListener("click", function () {
+			window.open(PLAYGROUND + encodeURIComponent(toBase64(editor.getValue())), "_blank", "noopener");
+		});
+		var copyBtn = $(".v-code-btn-copy", el);
+		var label = $(".v-code-copy-label", el);
+		copyBtn.addEventListener("click", function () {
+			if (!navigator.clipboard) { return; }
+			navigator.clipboard.writeText(editor.getValue()).then(function () {
+				label.textContent = I18N.code_copied || "Copied!";
+				copyBtn.classList.add("is-done");
+				setTimeout(function () { label.textContent = ""; copyBtn.classList.remove("is-done"); }, 1800);
+			});
+		});
+	}
+
+	function initExamples() {
+		if (typeof CodeMirror === "undefined") { return; }
+		$all(".v-doc .language-v").forEach(createEditor);
+	}
+
+	/* ------------------------------------------------------------- init */
+	document.addEventListener("DOMContentLoaded", function () {
+		initTheme();
+		initLang();
+		initSidebar();
+		initToc();
+		search.init();
+		initExamples();
+	});
+})();

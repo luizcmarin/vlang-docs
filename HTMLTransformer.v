@@ -1,16 +1,18 @@
 module main
 
-import markdown
+import mdutil
 
 const v_repo_doc_url = 'https://github.com/vlang/v/blob/master/doc/'
 const v_repo_url = 'https://github.com/vlang/v/blob/master'
 const v_code_tag = '<pre><code class="language-v">'
 const c_code_tag = '<pre><code class="language-c">'
 const code_tag_end = '</code></pre>'
-const heading_levels = [2, 3, 4, 5]
 
 struct HTMLTransformer {
-	topics []Topic
+	headings []mdutil.Heading // titulos do markdown de origem, na ordem
+	area     string
+	slug     string
+	known    map[string]string // "area/pagina.md" -> "area/pagina.html"
 mut:
 	content string
 }
@@ -63,37 +65,72 @@ fn (mut t HTMLTransformer) prepare_v_and_c_code_for_playground() {
 	t.content = result
 }
 
+// heading_level devolve N se a linha e um titulo HTML de uma linha so
+// (`<hN>...</hN>` ou `<hN class="...">...</hN>`), senao 0.
+fn heading_level(line string) int {
+	if line.len < 9 || !line.starts_with('<h') {
+		return 0
+	}
+	d := line[2]
+	if d < `1` || d > `6` || (line[3] != `>` && line[3] != ` `) {
+		return 0
+	}
+	level := int(d - `0`)
+	if !line.ends_with('</h${level}>') {
+		return 0
+	}
+	return level
+}
+
+// add_anchors da a cada titulo o id calculado a partir do markdown de origem
+// (mesmo algoritmo que tools/sync.v usou para reescrever os links).
 fn (mut t HTMLTransformer) add_anchors() {
 	mut result := ''
-
+	mut next := 0
 	for line in t.content.split_into_lines() {
 		mut new_line := line
-
-		for level in heading_levels {
-			tag_start := '<h${level}>'
-			tag_end := '</h${level}>'
-
-			if line.starts_with(tag_start) && line.ends_with(tag_end) {
-				title := line.substr_ni(tag_start.len, -tag_end.len)
-				plain_title := markdown.to_plain(title)
-				id := title_to_filename(plain_title)
-
-				new_line = new_line
-					.replace(title, '${title} <a href="#${id}" class="header-anchor" aria-hidden="true">#</a>')
-					.replace(tag_start, '<h${level} id="${id}">')
-
-				break
+		level := heading_level(line)
+		if level > 0 {
+			if next < t.headings.len {
+				id := t.headings[next].id
+				close := '</h${level}>'
+				inner := line[line.index('>') or { 0 } + 1..line.len - close.len]
+				anchor := if level >= 2 {
+					' <a href="#${id}" class="header-anchor" aria-hidden="true">#</a>'
+				} else {
+					''
+				}
+				new_line = '<h${level} id="${id}"' + line[3..line.index('>') or { 0 }] + '>' +
+					inner + anchor + close
 			}
+			next++
 		}
-
 		result += '${new_line}\n'
 	}
-
+	if next != t.headings.len {
+		eprintln('aviso: ${t.area}/${t.slug}: ${next} titulos no HTML, ${t.headings.len} no markdown; ids podem estar desalinhados')
+	}
 	t.content = result
 }
 
+// resolve_page_link transforma um link relativo para um arquivo .md de
+// content/ (ex.: "v-types.md#x" ou "../tools/testing.md") no .html da pagina.
+// Toda pagina fica em <lingua>/<area>/, entao o destino e sempre "../<area>/<pagina>.html".
+fn (t HTMLTransformer) resolve_page_link(link string) ?string {
+	path := link.all_before('#')
+	frag := if link.contains('#') { '#' + link.all_after('#') } else { '' }
+	if !path.ends_with('.md') {
+		return none
+	}
+	key := if path.starts_with('../') { path[3..] } else { '${t.area}/${path}' }
+	if page := t.known[key] {
+		return '../' + page + frag
+	}
+	return none
+}
+
 fn (mut t HTMLTransformer) adjust_links() {
-	mut lines := string(t.content).split_into_lines()
+	lines := t.content.split_into_lines()
 	pattern := '<a href="'
 	mut result := ''
 
@@ -108,31 +145,24 @@ fn (mut t HTMLTransformer) adjust_links() {
 			link_content := new_line.substr(link_start_index, link_end_index)
 			mut new_link_content := link_content
 			if link_content.starts_with('#') {
-				adjusted_link_content := link_content.replace('--', '-&-')
-				target_filename := adjusted_link_content.all_after_first('#') + '.html'
-
-				for topic in t.topics {
-					if found_topic := find_topic_by_filename(topic, target_filename) {
-						if found_topic.level == 2 {
-							new_link_content = topic.url
-						} else {
-							new_link_content = topic.url + adjusted_link_content
-						}
-
-						break
-					}
-				}
+				// ancora na propria pagina
+				new_link_content = link_content
 			} else if link_content.starts_with('http://') || link_content.starts_with('https://') {
 				new_link_content = link_content
+			} else if page := t.resolve_page_link(link_content) {
+				new_link_content = page
 			} else if link_content.starts_with('/') {
 				new_link_content = v_repo_url + link_content
+			} else if link_content.starts_with('../') {
+				// relativo a doc/ no repositorio do V (ex.: ../vlib/x/README.md)
+				new_link_content = v_repo_url + '/' + link_content[3..]
 			} else {
 				new_link_content = v_repo_doc_url + link_content
 			}
 
 			new_line = new_line.substr(0, link_start_index) + new_link_content +
 				new_line.substr(link_end_index, new_line.len)
-			search_start_index = link_start_index
+			search_start_index = link_start_index + new_link_content.len
 		}
 
 		result += '${new_line}\n'

@@ -1,0 +1,250 @@
+module main
+
+// Carga do conteudo: nav.toml + content/<lingua>/<secao>/<pagina>.md.
+//
+// O EN e a fonte da verdade: toda pagina listada no nav.toml TEM que existir em
+// content/en/. As outras linguas sao opcionais, pagina a pagina:
+//   - se existe content/<lingua>/<secao>/<pagina>.md, ela e usada;
+//   - senao o gerador usa o texto EN e marca a pagina como `fallback`
+//     (a pagina mostra um aviso e o selo "EN", nunca fica vazia);
+//   - se a traducao existe mas o `translation_of_hash` dela difere do
+//     `source_hash` do EN atual, a pagina e marcada como `stale`.
+import os
+import toml
+import mdutil
+
+struct Lang {
+	code      string // nome do diretorio em content/ e do prefixo da URL
+	name      string // nome na propria lingua (botao de idioma)
+	short     string // sigla no botao
+	html_lang string // atributo lang do <html>
+}
+
+const all_langs = [
+	Lang{
+		code:      'en'
+		name:      'English'
+		short:     'EN'
+		html_lang: 'en'
+	},
+	Lang{
+		code:      'pt-br'
+		name:      'Português (Brasil)'
+		short:     'PT'
+		html_lang: 'pt-BR'
+	},
+]
+
+struct Section {
+	id     string
+	titles map[string]string // lingua -> titulo
+	slugs  []string
+}
+
+// Page e uma pagina ja resolvida para UMA lingua.
+struct Page {
+	area        string
+	slug        string
+	title       string // texto puro (sem escape de HTML)
+	body        string
+	headings    []mdutil.Heading
+	rel         string // area/slug.md
+	src_lang    string // lingua do arquivo realmente lido
+	source_hash string // hash da secao do upstream (so no EN)
+	fallback    bool
+	stale       bool
+}
+
+fn (p Page) url() string {
+	return '${p.area}/${p.slug}.html'
+}
+
+fn load_nav(path string) ![]Section {
+	nav := toml.parse_file(path)!
+	mut sections := []Section{}
+	for sec in nav.value('section').array() {
+		mut titles := map[string]string{}
+		for l in all_langs {
+			t := sec.value('title.${l.code}').string()
+			if t != '' {
+				titles[l.code] = t
+			}
+		}
+		id := sec.value('id').string()
+		if 'en' !in titles {
+			return error('nav.toml: a secao "${id}" nao tem titulo em en')
+		}
+		sections << Section{
+			id:     id
+			titles: titles
+			slugs:  sec.value('pages').array().map(it.string())
+		}
+	}
+	return sections
+}
+
+// split_front_matter separa o cabecalho TOML (+++ ... +++) do corpo.
+fn split_front_matter(text string, path string) !(toml.Doc, string) {
+	t := text.replace('\r\n', '\n')
+	if !t.starts_with('+++\n') {
+		return error('${path}: faltou o cabecalho "+++"')
+	}
+	end := t.index_after('\n+++\n', 3) or { return error('${path}: cabecalho "+++" nao fecha') }
+	fm := toml.parse_text(t[4..end + 1])!
+	body := t[end + 5..].trim_left('\n')
+	return fm, body
+}
+
+fn read_page(path string, area string, slug string, lang string) !(Page, toml.Doc) {
+	text := os.read_file(path)!
+	fm, body := split_front_matter(text, path)!
+	title := fm.value('title').string()
+	if title == '' {
+		return error('${path}: o cabecalho nao tem "title"')
+	}
+	return Page{
+		area:        area
+		slug:        slug
+		title:       mdutil.plain_title(title)
+		body:        body
+		headings:    mdutil.scan_headings(body)
+		rel:         '${area}/${slug}.md'
+		src_lang:    lang
+		source_hash: fm.value('source_hash').string()
+	}, fm
+}
+
+fn load_en(root string, sections []Section) ![]Page {
+	mut pages := []Page{}
+	for sec in sections {
+		for slug in sec.slugs {
+			path := os.join_path(root, 'en', sec.id, '${slug}.md')
+			if !os.exists(path) {
+				return error('nav.toml lista "${sec.id}/${slug}", mas ${path} nao existe')
+			}
+			p, _ := read_page(path, sec.id, slug, 'en')!
+			pages << p
+		}
+	}
+	warn_unlisted(root, 'en', pages)
+	return pages
+}
+
+// load_translated devolve as paginas de `lang`, na mesma ordem de `en`.
+fn load_translated(root string, lang string, en []Page) ![]Page {
+	mut pages := []Page{}
+	for e in en {
+		path := os.join_path(root, lang, e.area, '${e.slug}.md')
+		if !os.exists(path) {
+			pages << Page{
+				...e
+				fallback: true
+			}
+			continue
+		}
+		p, fm := read_page(path, e.area, e.slug, lang)!
+		of_hash := fm.value('translation_of_hash').string()
+		pages << Page{
+			...p
+			source_hash: e.source_hash
+			stale:       of_hash == '' || of_hash != e.source_hash
+		}
+	}
+	warn_unlisted(root, lang, pages)
+	return pages
+}
+
+// warn_unlisted avisa sobre arquivos em content/<lingua>/ que o nav.toml nao lista.
+fn warn_unlisted(root string, lang string, pages []Page) {
+	mut listed := map[string]bool{}
+	for p in pages {
+		listed[p.rel] = true
+	}
+	base := os.join_path(root, lang)
+	for area in os.ls(base) or { [] } {
+		dir := os.join_path(base, area)
+		if !os.is_dir(dir) {
+			continue
+		}
+		for f in os.ls(dir) or { [] } {
+			if f.ends_with('.md') && '${area}/${f}' !in listed {
+				eprintln('aviso: ${lang}/${area}/${f} nao esta no nav.toml (nao sera publicada)')
+			}
+		}
+	}
+}
+
+// UI sao os textos da interface (i18n/<lingua>.toml). Cada chave do TOML e um campo:
+// os templates usam `@{ui.campo}`, entao um campo inexistente e erro de compilacao.
+struct UI {
+	site_name           string
+	site_title          string
+	skip_to_content     string
+	menu                string
+	close               string
+	home                string
+	language            string
+	theme               string
+	search_label        string
+	search_placeholder  string
+	search_no_results   string
+	search_loading      string
+	search_hint         string
+	search_en_only      string
+	sections_nav        string
+	pages_nav           string
+	on_this_page        string
+	breadcrumb          string
+	edit_on_github      string
+	prev_page           string
+	next_page           string
+	v_version           string
+	untranslated_badge  string
+	notice_untranslated string
+	notice_stale        string
+	notice_original     string
+	code_try            string
+	code_try_title      string
+	code_copy_title     string
+	code_copied         string
+	home_title          string
+	home_lead           string
+	home_see_all        string
+	home_pages          string
+	footer_content      string
+	footer_mascot       string
+	footer_fonts        string
+	footer_source       string
+	notfound_title      string
+	notfound_text       string
+}
+
+// load_ui le i18n/<lingua>.toml de cada lingua. Chave faltando (campo vazio) e erro,
+// para nunca aparecer texto vazio na interface; chave desconhecida tambem.
+fn load_ui(dir string, langs []Lang) !map[string]UI {
+	mut all := map[string]UI{}
+	for l in langs {
+		path := os.join_path(dir, '${l.code}.toml')
+		text := os.read_file(path)!
+		ui := toml.decode[UI](text) or { return error('${path}: ${err}') }
+		$for field in UI.fields {
+			if ui.$(field.name) == '' {
+				return error('${path}: falta a chave "${field.name}"')
+			}
+		}
+		doc := toml.parse_text(text)!
+		for k, _ in doc.to_any().as_map() {
+			mut known := false
+			$for field in UI.fields {
+				if field.name == k {
+					known = true
+				}
+			}
+			if !known {
+				return error('${path}: chave desconhecida "${k}"')
+			}
+		}
+		all[l.code] = ui
+	}
+	return all
+}

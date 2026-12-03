@@ -1,132 +1,115 @@
 module main
 
+// Gerador do portal de documentacao do V.
+//
+// Entrada : nav.toml + i18n/<lingua>.toml + content/<lingua>/<secao>/<pagina>.md
+//           (ver tools/sync.v, que mantem content/en/ a partir do docs.md do V)
+// Saida   : output/ (HTML estatico), deterministico: mesma entrada + mesmos
+//           argumentos produzem exatamente os mesmos bytes.
+//
+//   v run . [--content content] [--nav nav.toml] [--i18n i18n] [--out output]
+//           [--vroot ../vlang] [--commit <hash>] [--commit-time <unix>]
+//           [--vversion <x.y.z>] [--site-root /vlang-docs/]
+//
+// --commit, --commit-time e --vversion identificam a versao do V documentada.
+// Se omitidos, sao lidos de <vroot> (git HEAD e vlib/v/util/version/version.v).
+// --site-root e o caminho do site no servidor (so o 404.html usa; o resto e relativo).
+// O gerador nao acessa a rede.
 import os
-import net.http
-import markdown
+import flag
 import time
-import json2
 
-const v_doc_path = 'https://raw.githubusercontent.com/vlang/v/master/doc/docs.md'
-const output_path = 'output'
 const template_path = 'templates'
-const should_be_skipped = ['Table of Contents']
+
+struct Args {
+	content     string = 'content'
+	nav         string = 'nav.toml'
+	i18n        string = 'i18n'
+	out         string = 'output'
+	vroot       string = '../vlang'
+	commit      string
+	commit_time i64
+	vversion    string
+	site_root   string = '/'
+}
 
 fn main() {
+	args_, _ := flag.to_struct[Args](os.args, skip: 1) or {
+		eprintln('erro: ${err}')
+		exit(2)
+	}
 	os.chdir(os.dir(@FILE))!
-	clean_output_directory()!
-	create_output_directory()!
-
-	response := http.get(v_doc_path)!
-	commit_res := os.execute_or_exit('git ls-remote -h https://github.com/vlang/v.git refs/heads/master')
-	latest_v_commit_hash := commit_res.output.all_before('\t')
-
-	// Removed need for sass, using css variables
-	// update_sass()
-
-	mut ctx := Context{
-		full_text: response.body
-	}
-	ctx.generate_pages(latest_v_commit_hash)!
-	copy_assets_to_output()!
-	ctx.write_mapping()!
-	ctx.write_doc()!
-}
-
-struct Context {
-mut:
-	full_text        string
-	pages            map[string]string
-	titles_to_fnames map[string]string
-}
-
-fn (mut ctx Context) write_mapping() ! {
-	js_file_index := '
-	// Lookups of sections to files
-	vdocs.titles_to_fnames = ${json2.encode(ctx.titles_to_fnames, prettify: true, legacy_layout: true, escape_unicode: true, time_as_unix: true)};
-	vdocs.fnames = ${json2.encode(ctx.pages, prettify: true, legacy_layout: true, escape_unicode: true, time_as_unix: true)};'
-
-	js_src := os.read_file('templates/assets/scripts/v-docs.js') or {
-		eprintln('Failed to read file: ${err}')
-		return
-	}
-
-	write_output_file('assets/scripts/v-docs.js', js_src + js_file_index)!
-
-	eprintln('> Total titles: ${ctx.titles_to_fnames.len}')
-	eprintln('> HTML pages: ${ctx.pages.len}')
-}
-
-fn (mut ctx Context) write_doc() ! {
-	write_output_file('assets/docs.md', ctx.full_text)!
-}
-
-fn (mut ctx Context) write_html_page(fname string, content string) ! {
-	ctx.pages[fname] = fname
-	write_output_file(fname, content)!
-}
-
-fn (mut ctx Context) generate_pages(vcommit string) ! {
-	markdown_topics := split_source_by_topics(ctx.full_text, 2)
-	markdown_first_topic := markdown_topics.first()
-
-	topics := extract_topics_from_markdown_parts(markdown_topics, false)
-	first_topic := topics.first()
-	rest_topics := topics[1..]
-
-	index_content := ctx.generate_page_from_template(rest_topics, first_topic, markdown_first_topic.text,
-		Topic{}, topics[1], vcommit).replace_once('<head>', '<head><script>window.location.replace("introduction.html");</script>')
-	ctx.write_html_page('index.html', index_content)!
-
-	for index, topic in rest_topics {
-		title := topic.title
-
-		prev_topic := rest_topics[index - 1] or { first_topic }
-		next_topic := rest_topics[index + 1] or { Topic{} }
-
-		mut transformer := MarkdownTransformer{
-			content: topic.markdown_content
-		}
-		content := ctx.generate_page_from_template(rest_topics, topic, transformer.process(),
-			prev_topic, next_topic, vcommit)
-
-		fname := '${title_to_filename(title)}.html'
-		ctx.write_html_page(fname, content)!
-		ctx.titles_to_fnames[title] = fname
-	}
-}
-
-fn (mut ctx Context) add_backlink(title string, url string) {
-	ctx.titles_to_fnames[title] = url
-	ctx.titles_to_fnames[title.to_lower()] = url
-	ctx.titles_to_fnames[title.to_upper()] = url
-	ctx.titles_to_fnames[title_to_filename(title)] = url
-	//
-	plain_title := markdown.to_plain(title)
-	ctx.titles_to_fnames[plain_title] = url
-	ctx.titles_to_fnames[title_to_filename(plain_title)] = url
-}
-
-fn (mut ctx Context) generate_page_from_template(topics []Topic, main_topic Topic, markdown_content string, prev_topic Topic, next_topic Topic, vcommit string) string {
-	markdown_subtopics := split_source_by_topics(markdown_content, 2)
-	subtopics := extract_topics_from_markdown_parts(markdown_subtopics, true)
-	title := main_topic.title
-	update_time := time.now()
-	update_commit_full := vcommit.clone()
-	update_commit_short := vcommit#[..7]
-	mut transformer := HTMLTransformer{
-		content: markdown.to_html(markdown_content)
-		topics:  topics
-	}
-	content := transformer.process()
-	for topic in topics {
-		if topic.title == title {
-			for subtopic in subtopics {
-				ctx.add_backlink(subtopic.title, '${topic.url}#${subtopic.id}')
-			}
-			for subtopic in topic.subsubtopics {
-				ctx.add_backlink(subtopic.title, '${topic.url}#${subtopic.id}')
-			}
+	mut args := args_
+	if args.commit == '' {
+		args = Args{
+			...args
+			commit: git_out(args.vroot, ['rev-parse', 'HEAD'])
 		}
 	}
-	return $tmpl('templates/index.html')
+	if args.commit_time == 0 {
+		args = Args{
+			...args
+			commit_time: git_out(args.vroot, ['log', '-1', '--format=%ct', 'HEAD']).i64()
+		}
+	}
+	if args.vversion == '' {
+		args = Args{
+			...args
+			vversion: read_v_version(args.vroot)
+		}
+	}
+	site_root := if args.site_root.ends_with('/') { args.site_root } else { args.site_root + '/' }
+
+	sections := load_nav(args.nav)!
+	ui := load_ui(args.i18n, all_langs)!
+	en := load_en(args.content, sections)!
+
+	clean_output_directory(args.out)!
+	create_output_directory(args.out)!
+
+	site := Site{
+		sections:    sections
+		ui:          ui
+		commit:      args.commit
+		vversion:    args.vversion
+		update_time: time.unix(args.commit_time)
+		site_root:   site_root
+	}
+	for lang in all_langs {
+		pages := if lang.code == 'en' {
+			en
+		} else {
+			load_translated(args.content, lang.code, en)!
+		}
+		os.mkdir_all(os.join_path(args.out, lang.code))!
+		for sec in sections {
+			os.mkdir_all(os.join_path(args.out, lang.code, sec.id))!
+		}
+		site.build_lang(lang, pages, args.out)!
+		translated := pages.filter(!it.fallback).len
+		eprintln('> ${lang.code}: ${pages.len} paginas (${translated} no idioma, ${pages.len - translated} em fallback EN, ${pages.filter(it.stale).len} desatualizadas)')
+	}
+	copy_assets_to_output(args.out)!
+	write_output_file(args.out, 'index.html', root_index())!
+	write_output_file(args.out, '404.html', site.render_404())!
+	write_output_file(args.out, '.nojekyll', '')!
+}
+
+fn git_out(vroot string, git_args []string) string {
+	mut cmd := ['git', '-C', vroot]
+	cmd << git_args
+	res := os.exec_or_exit(cmd)
+	return res.output.trim_space()
+}
+
+// read_v_version le `pub const v_version = '0.5.2'` do fonte do V (sem executar nada).
+fn read_v_version(vroot string) string {
+	path := os.join_path(vroot, 'vlib', 'v', 'util', 'version', 'version.v')
+	text := os.read_file(path) or { return '' }
+	for line in text.split_into_lines() {
+		if line.contains('v_version') && line.contains('=') && line.contains("'") {
+			return line.all_after("'").all_before("'")
+		}
+	}
+	return ''
 }

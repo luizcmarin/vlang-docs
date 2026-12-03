@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>404 - V Docs</title>
+<link rel="icon" href="@{root}assets/images/brand/favicon.ico">
+<link rel="stylesheet" href="@{root}assets/styles/vdocs.css">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem("theme"); } catch (e) {}
+  if (t !== "light" && t !== "dark") {
+    t = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
+</head>
+<body class="root-pick">
+<main class="root-pick-box notfound">
+    <img src="@{root}assets/images/brand/veasel.png" alt="" width="320" height="168">
+    <h1>404</h1>
+    <p lang="pt-BR"><strong>@{pt.notfound_title}</strong><br>@{pt.notfound_text}<br><a href="@{root}pt-br/">@{pt.home}</a></p>
+    <p lang="en"><strong>@{en.notfound_title}</strong><br>@{en.notfound_text}<br><a href="@{root}en/">@{en.home}</a></p>
+</main>
+</body>
+</html>

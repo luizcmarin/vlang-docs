@@ -1,0 +1,66 @@
+# Publica o portal no GitHub Pages deste fork (https://<usuario>.github.io/vlang-docs/).
+#
+# - Fonte do Pages: "GitHub Actions" (Settings > Pages). NUNCA configurar o Pages a partir do
+#   branch `main`: ele tem o CNAME docs.vlang.io (conteudo gerado do upstream).
+# - O compilador, a vlib e o docs.md vem do `master` do fork luizcmarin/vlang (espelho do upstream).
+# - Este arquivo so tem efeito depois de enviado ao fork e com o Pages ativado.
+name: Pages
+
+on:
+  push:
+    branches: [portal]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do portal (branch portal)
+        uses: actions/checkout@v4
+
+      - name: Checkout do V (fork, master)
+        uses: actions/checkout@v4
+        with:
+          repository: luizcmarin/vlang
+          ref: master
+          path: vlang
+
+      - name: Compilar o V
+        run: |
+          cd vlang
+          make
+          ./v version
+
+      - name: Instalar dependencias
+        run: ./vlang/v install markdown
+
+      - name: Gerar o site
+        run: ./vlang/v run . --vroot vlang --site-root "/${{ github.event.repository.name }}/"
+
+      - name: Conferir links internos
+        run: ./vlang/v run tools/check_links.v output
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: output
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

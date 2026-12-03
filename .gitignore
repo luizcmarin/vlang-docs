@@ -29,3 +29,7 @@ node_modules/
 
 docs_generator
 docs_generator.exe
+
+# artefatos locais do compilador V
+.v3_inline_*
+*.exe.manifest

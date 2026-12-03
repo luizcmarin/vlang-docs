@@ -1,0 +1,34 @@
+<a class="skip-link" href="#content">@{ui.skip_to_content}</a>
+<header class="site-header">
+    <div class="header-inner">
+        <button class="icon-btn menu-btn" type="button" aria-label="@{ui.menu}" aria-controls="sidebar" aria-expanded="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <a class="brand" href="@{up}index.html">
+            <img src="@{root}assets/images/brand/v-logo.svg" alt="" width="32" height="32">
+            <span>@{ui.site_name}</span>
+        </a>
+        <nav class="top-nav" aria-label="@{ui.sections_nav}">
+            @for sl in sections
+            <a href="@{sl.url}"@{sl.current()}>@{sl.title}</a>
+            @end
+        </nav>
+        <div class="header-tools">
+            <div class="search" role="search">
+                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="@{ui.search_placeholder}" aria-label="@{ui.search_label}" aria-controls="search-panel">
+                <kbd class="search-kbd" id="search-kbd" aria-hidden="true">Ctrl K</kbd>
+                <div id="search-panel" class="search-panel" hidden></div>
+            </div>
+            <div class="lang-switch" role="group" aria-label="@{ui.language}">
+                @for l in langs
+                <a href="@{l.url}" hreflang="@{l.code}" lang="@{l.code}" data-lang="@{l.code}" title="@{l.name}"@{l.current()}>@{l.short}</a>
+                @end
+            </div>
+            <button class="icon-btn theme-btn" type="button" aria-label="@{ui.theme}" title="@{ui.theme}">
+                <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="currentColor"/></svg>
+            </button>
+        </div>
+    </div>
+</header>
