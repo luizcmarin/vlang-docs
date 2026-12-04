@@ -10,10 +10,14 @@ module main
 //   v run . [--content content] [--nav nav.toml] [--i18n i18n] [--out output]
 //           [--vroot ../vlang] [--commit <hash>] [--commit-time <unix>]
 //           [--vversion <x.y.z>] [--site-root /vlang-docs/]
+//           [--api-json <pasta>] [--api-areas api.toml] [--no-api]
 //
 // --commit, --commit-time e --vversion identificam a versao do V documentada.
 // Se omitidos, sao lidos de <vroot> (git HEAD e vlib/v/util/version/version.v).
 // --site-root e o caminho do site no servidor (so o 404.html usa; o resto e relativo).
+// A API (<lingua>/api/) vem do JSON do `v doc` da vlib de <vroot>: com --api-json,
+// le a pasta dada; senao gera uma vez por commit em .cache/api/ (ver api.v).
+// --no-api pula a API (build mais rapido ao mexer so no guia).
 // O gerador nao acessa a rede.
 import os
 import flag
@@ -31,6 +35,9 @@ struct Args {
 	commit_time i64
 	vversion    string
 	site_root   string = '/'
+	api_json    string
+	api_areas   string = 'api.toml'
+	no_api      bool
 }
 
 fn main() {
@@ -63,6 +70,11 @@ fn main() {
 	sections := load_nav(args.nav)!
 	ui := load_ui(args.i18n, all_langs)!
 	en := load_en(args.content, sections)!
+	api := if args.no_api {
+		ApiData{}
+	} else {
+		load_api(api_json_dir(args.api_json, args.vroot, args.commit)!, args.vroot, args.api_areas)!
+	}
 
 	clean_output_directory(args.out)!
 	create_output_directory(args.out)!
@@ -74,6 +86,7 @@ fn main() {
 		vversion:    args.vversion
 		update_time: time.unix(args.commit_time)
 		site_root:   site_root
+		api:         api
 	}
 	for lang in all_langs {
 		pages := if lang.code == 'en' {
@@ -84,6 +97,9 @@ fn main() {
 		os.mkdir_all(os.join_path(args.out, lang.code))!
 		for sec in sections {
 			os.mkdir_all(os.join_path(args.out, lang.code, sec.id))!
+		}
+		if api.enabled() {
+			os.mkdir_all(os.join_path(args.out, lang.code, 'api'))!
 		}
 		site.build_lang(lang, pages, args.out)!
 		translated := pages.filter(!it.fallback).len

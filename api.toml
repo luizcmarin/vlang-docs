@@ -1,0 +1,68 @@
+# Areas do indice da API (/<lingua>/api/).
+# Um modulo entra na primeira area que o lista, pelo nome exato ou como prefixo:
+# "net" pega net, net.http, net.http.mime... A ultima area fica com `modules = []`
+# e recebe todos os modulos que nao casaram com nenhuma outra.
+
+[[area]]
+id = "core"
+title = { en = "Core", pt-br = "Essencial" }
+modules = [
+    "builtin", "strings", "strconv", "arrays", "maps", "math", "rand", "time",
+    "datatypes", "cmp", "bitfield", "bytes", "regex", "semver", "uuid", "intern",
+    "cell", "context", "sync", "coroutines", "arena", "pool", "simd", "eventbus",
+    "cache",
+]
+
+[[area]]
+id = "system"
+title = { en = "System and terminal", pt-br = "Sistema e terminal" }
+modules = [
+    "os", "io", "path", "flag", "cli", "term", "readline", "ncurses", "log",
+    "clipboard", "dl", "debug", "dlmalloc", "runtime", "build", "benchmark",
+    "trace", "metrics", "i18n", "config", "ios", "macos",
+]
+
+[[area]]
+id = "net"
+title = { en = "Network and web", pt-br = "Rede e web" }
+modules = [
+    "net", "veb", "fasthttp", "picoev", "picohttpparser", "pico_http_parser",
+    "mcp", "mime", "ratelimit",
+]
+
+[[area]]
+id = "data"
+title = { en = "Data and formats", pt-br = "Dados e formatos" }
+modules = [
+    "json2", "toml", "yaml", "encoding", "compress", "archive", "db", "orm", "hash",
+]
+
+[[area]]
+id = "crypto"
+title = { en = "Cryptography", pt-br = "Criptografia" }
+modules = ["crypto"]
+
+[[area]]
+id = "gui"
+title = { en = "Graphics and GUI", pt-br = "Gráficos e GUI" }
+modules = ["gg", "sokol", "fontstash", "stbi", "image"]
+
+[[area]]
+id = "web-targets"
+title = { en = "JavaScript and WebAssembly", pt-br = "JavaScript e WebAssembly" }
+modules = ["js", "wasm"]
+
+[[area]]
+id = "experimental"
+title = { en = "Experimental (x)", pt-br = "Experimental (x)" }
+modules = ["x"]
+
+[[area]]
+id = "compiler"
+title = { en = "Compiler (internal)", pt-br = "Compilador (interno)" }
+modules = ["v"]
+
+[[area]]
+id = "other"
+title = { en = "Other", pt-br = "Outros" }
+modules = []

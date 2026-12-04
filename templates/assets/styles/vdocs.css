@@ -124,14 +124,20 @@ kbd {
   max-width: 1560px; margin: 0 auto; padding: 0 16px;
 }
 .brand {
-  display: flex; align-items: center; gap: 10px; margin-right: 12px;
+  display: flex; flex: none; align-items: center; gap: 10px; margin-right: 12px;
   color: var(--header-fg); text-decoration: none; font-weight: 700; font-size: 1.05rem; white-space: nowrap;
 }
 .brand:hover { color: var(--header-fg); }
-.top-nav { display: flex; align-items: stretch; gap: 2px; height: 100%; overflow: hidden; }
+/* Com muitas secoes, as abas rolam na horizontal (sem barra) em vez de cortar. */
+.top-nav {
+  display: flex; align-items: stretch; gap: 2px; height: 100%; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.top-nav::-webkit-scrollbar { display: none; }
 .top-nav a {
   display: flex; align-items: center; padding: 0 14px; color: var(--header-muted);
-  text-decoration: none; font-size: 0.95rem; border-bottom: 3px solid transparent; white-space: nowrap;
+  flex: none; text-decoration: none; font-size: 0.95rem; border-bottom: 3px solid transparent;
+  white-space: nowrap;
 }
 .top-nav a:hover { color: var(--header-fg); background: var(--header-hover); }
 .top-nav a[aria-current] { color: var(--header-fg); border-bottom-color: var(--header-accent); font-weight: 600; }
@@ -321,6 +327,11 @@ html[data-theme="dark"] .v-code-btn-run svg path { fill: #8bc084; stroke: #8bc08
   .layout { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
   .toc { display: none; }
   .search input, .search input:focus { width: 180px; }
+  .top-nav a { padding: 0 9px; }
+  .top-nav {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  }
 }
 @media (max-width: 900px) {
   .menu-btn { display: inline-flex; }
@@ -362,3 +373,32 @@ html[data-theme="dark"] .v-code-btn-run svg path { fill: #8bc084; stroke: #8bc08
   margin: 0 0 1.2em; padding: 14px 16px; overflow-x: auto; white-space: pre; line-height: 1.5;
   font-family: var(--font-mono); font-size: 0.86rem; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
 }
+
+/* -------------------------------------------------------------------- API */
+.api-badge { margin-left: 0.3em; padding: 0.1em 0.5em; font-size: 0.45em; font-weight: 600; vertical-align: middle; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; }
+.api-lead { font-size: 1.1rem; color: var(--muted); }
+.v-doc table.api-index { display: table; width: 100%; }
+.v-doc table.api-index td:first-child { white-space: nowrap; width: 1%; }
+.v-doc table.api-index a { text-decoration: none; }
+.api-sym { margin: 0 0 2em; }
+.v-doc .api-sym h3.api-title, .v-doc .api-sym h4.api-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4em; margin: 1.6em 0 0.5em; font-family: var(--font-mono); font-weight: 700; overflow-wrap: anywhere; }
+.v-doc .api-sym h3.api-title { font-size: 1.12rem; padding-top: 0.9em; border-top: 1px solid var(--border); }
+.v-doc .api-sym h4.api-title { font-size: 1rem; }
+.api-sym.api-method { margin-left: 1.2rem; }
+.v-doc pre { tab-size: 4; -moz-tab-size: 4; }
+.api-kw { color: var(--muted); font-weight: 500; }
+.v-doc .api-title .header-anchor { margin-left: 0; }
+.api-src { color: var(--muted); display: inline-flex; align-self: center; }
+.api-src:hover { color: var(--link-hover); }
+.v-doc pre.api-sig { margin: 0 0 0.8em; padding: 10px 14px; }
+.v-doc pre.api-sig code { white-space: pre; }
+.api-platforms, .api-deprecated, .api-attrs { margin: 0 0 0.6em !important; font-size: 0.88rem; color: var(--muted); }
+.api-deprecated { padding: 6px 10px; border-left: 3px solid var(--warn-border); background: var(--warn-bg); color: var(--fg); border-radius: 4px; }
+.api-attrs code { margin-right: 4px; }
+.api-ex-title { margin: 0.8em 0 0.3em !important; font-size: 0.85rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.api-doc > :last-child { margin-bottom: 0; }
+.v-doc a.api-link { text-decoration: none; }
+.v-doc a.api-link code { color: var(--link); }
+.v-doc a.api-link:hover code { text-decoration: underline; }
+.notice-api-en { border-left-color: var(--primary); background: var(--surface); }
+.v-doc h2 + .api-sym h3.api-title { border-top: 0; padding-top: 0; }

@@ -25,6 +25,8 @@ bin/
 *.db
 
 output/
+# JSON da API gerado pelo v doc (um por commit do V)
+.cache/
 node_modules/
 
 docs_generator

@@ -18,7 +18,7 @@ struct SearchEntry {
 	en    bool
 }
 
-fn build_search_index(pages []Page, lang Lang) string {
+fn build_search_index(pages []Page, lang Lang, extra []SearchEntry) string {
 	mut entries := []SearchEntry{}
 	for p in pages {
 		lines := p.body.split('\n')
@@ -54,6 +54,7 @@ fn build_search_index(pages []Page, lang Lang) string {
 			}
 		}
 	}
+	entries << extra
 	mut sb := []string{cap: entries.len}
 	for e in entries {
 		sb << '{"t":${json_str(e.title)},"p":${json_str(e.page)},"u":${json_str(e.url)},"x":${json_str(e.text)},"e":${if e.en {
@@ -102,8 +103,20 @@ fn plain_text(lines []string) string {
 fn strip_inline(s string) string {
 	mut out := ''
 	mut i := 0
+	mut in_code := false
 	for i < s.len {
 		c := s[i]
+		if c == `\`` {
+			in_code = !in_code
+			i++
+			continue
+		}
+		if in_code {
+			// dentro de `codigo` tudo e texto (ex.: `new_lru[K, V]()`)
+			out += c.ascii_str()
+			i++
+			continue
+		}
 		if c == `<` {
 			// tag HTML
 			if end := s.index_after('>', i) {

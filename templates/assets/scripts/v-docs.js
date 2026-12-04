@@ -27,6 +27,10 @@
 	function setTheme(theme) {
 		html.setAttribute("data-theme", theme);
 		editors.forEach(function (ed) { ed.setOption("theme", theme); });
+		$all("pre.cm-static-pre").forEach(function (pre) {
+			pre.classList.remove("cm-s-dark", "cm-s-light");
+			pre.classList.add("cm-s-" + theme);
+		});
 	}
 
 	function initTheme() {
@@ -74,6 +78,25 @@
 		if (desktop && current && sidebar.scrollHeight > sidebar.clientHeight) {
 			sidebar.scrollTop = Math.max(0, current.offsetTop - sidebar.clientHeight / 3);
 		}
+	}
+
+	/* ---------------------------------- abas das secoes (cabecalho) */
+	// Quando as abas nao cabem e rolam na horizontal, a da secao atual entra na tela.
+	function initTopNav() {
+		var nav = $(".top-nav");
+		if (!nav) return;
+		if (!nav.dataset.wheel) {
+			nav.dataset.wheel = "1";
+			// sem barra de rolagem visivel, a roda do mouse rola as abas para o lado
+			nav.addEventListener("wheel", function (e) {
+				if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+				nav.scrollLeft += e.deltaY;
+				e.preventDefault();
+			}, { passive: false });
+		}
+		var current = $("[aria-current]", nav);
+		if (!current || nav.scrollWidth <= nav.clientWidth) return;
+		current.scrollIntoView({ block: "nearest", inline: "center" });
 	}
 
 	/* -------------------------------------------- "Nesta pagina" (spy) */
@@ -185,6 +208,9 @@
 					score += (inTitle ? 10 : 0) + (inPage ? 3 : 0) + (at >= 0 ? 2 : 0);
 				}
 				if (e.nt === q) { score += 20; }
+				// simbolo da API: "read_file" acha "os.read_file" primeiro
+				var dot = e.nt.lastIndexOf(".");
+				if (dot >= 0 && e.nt.slice(dot + 1) === q) { score += 15; }
 				out.push({ e: e, score: score });
 			});
 			out.sort(function (a, b) { return b.score - a.score; });
@@ -329,13 +355,61 @@
 		$all(".v-doc .language-v").forEach(createEditor);
 	}
 
+	/* ------------- codigo so para leitura (assinaturas e exemplos da API) */
+	// Colore com o modo "v" do CodeMirror sem criar um editor (como o addon runmode).
+	var NL = String.fromCharCode(10);
+
+	function highlightStatic(code, mode) {
+		var text = code.textContent;
+		var state = CodeMirror.startState(mode);
+		var out = "";
+		text.split(NL).forEach(function (line, i) {
+			if (i) { out += NL; }
+			if (!line) {
+				if (mode.blankLine) { mode.blankLine(state); }
+				return;
+			}
+			var stream = new CodeMirror.StringStream(line, 4);
+			while (!stream.eol()) {
+				var style = mode.token(stream, state);
+				var cur = escapeHtml(stream.current());
+				out += style ? '<span class="' + style.replace(/(^|\s+)(\S)/g, "$1cm-$2") + '">' + cur + "</span>" : cur;
+				stream.start = stream.pos;
+			}
+		});
+		code.innerHTML = out;
+	}
+
+	function initStatic() {
+		var codes = $all(".v-doc code.cm-static");
+		if (!codes.length || typeof CodeMirror === "undefined" || !CodeMirror.getMode) { return; }
+		var mode = CodeMirror.getMode({ indentUnit: 4 }, "v");
+		var theme = currentTheme();
+		var i = 0;
+		// em blocos, para nao travar a pagina nos modulos grandes (builtin tem ~1500)
+		function chunk() {
+			var end = Math.min(i + 150, codes.length);
+			for (; i < end; i++) {
+				var pre = codes[i].parentNode;
+				if (pre && pre.tagName === "PRE") { pre.classList.add("cm-static-pre", "cm-s-" + theme); }
+				try { highlightStatic(codes[i], mode); } catch (e) { /* deixa o texto cru */ }
+			}
+			if (i < codes.length) { setTimeout(chunk, 0); }
+		}
+		chunk();
+	}
+
 	/* ------------------------------------------------------------- init */
 	document.addEventListener("DOMContentLoaded", function () {
 		initTheme();
 		initLang();
 		initSidebar();
+		initTopNav();
+		// a largura das abas muda quando a fonte Noto termina de carregar
+		if (document.fonts && document.fonts.ready) document.fonts.ready.then(initTopNav);
 		initToc();
 		search.init();
 		initExamples();
+		initStatic();
 	});
 })();

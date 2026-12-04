@@ -15,6 +15,7 @@ Plano completo: `notes/2026-12-02-plano-documentacao.md` no workspace.
 | `nav.toml` | Secoes e ordem das paginas; titulos EN/PT-BR das secoes |
 | `i18n/{en,pt-br}.toml` | Textos da interface (menus, busca, avisos). Chave faltando ou sobrando e erro |
 | `main.v`, `content.v`, `render.v`, `search.v`, `HTMLTransformer.v`, `utils.v` | Gerador: `nav.toml` + `content/` + `i18n/` -> `output/` (HTML estatico) |
+| `api.v`, `api_render.v`, `api.toml` | API da vlib: JSON do `v doc` -> `<lingua>/api/`. `api.toml` agrupa os modulos por area. So em ingles (ver abaixo) |
 | `mdutil/` | Funcoes de Markdown compartilhadas (titulos, ids de ancora, cercas de codigo) |
 | `tools/sync.v` | Importa e acompanha o `docs.md` do upstream |
 | `tools/check_links.v` | Confere links e `src` internos do site gerado |
@@ -31,6 +32,8 @@ output/
     index.html          home da lingua
     search-index.json   indice de busca (carregado so na primeira busca)
     <secao>/<pagina>.html
+    api/index.html      indice da API por area
+    api/<modulo>.html   README do modulo + constantes, funcoes, tipos e metodos
   assets/
 ```
 
@@ -48,8 +51,26 @@ Uma traducao em `content/pt-br/` usa `translation_of_hash` (o `source_hash` do E
 traduzido) em vez de `source_hash`. Se ele diferir do hash atual do EN, a pagina mostra
 "Esta traducao pode estar desatualizada".
 
+Pagina escrita no proprio portal (Fase 5: primeiros passos, guias...) nao tem `source` nem
+`source_hash`: o gerador calcula o hash do corpo EN. A traducao leva esse valor em
+`translation_of_hash`; o build avisa, com o valor certo, quando o EN mudou depois dela.
+O `tools/sync.v` so mexe em paginas com `source = "docs.md#..."`.
+
 Titulo traduzido muda a ancora calculada. Para manter a ancora do original (os links entre
 paginas apontam para ela), escreva o id no titulo: `# Ola, Mundo {#hello-world}`.
+
+## API
+
+A API vem da `vlib` de `--vroot`: o gerador roda `v doc -m -f json -os cross` uma vez por
+commit do V e guarda o resultado em `.cache/api/<commit>/` (uns 30 s; `--api-json <pasta>`
+usa um JSON pronto, `--no-api` pula a API).
+
+O conteudo da API **nao e traduzido**: README e comentarios ficam em ingles, como vem do
+codigo do V. Em `pt-br/api/` so a interface (menus, "Funcoes", plataformas...) esta em
+portugues; a pagina avisa isso e o texto em ingles leva `lang="en"`.
+
+No guia, `` `os.read_file` `` (ou `os.read_file()`, `http.get`, `db.sqlite`) vira link para
+a API automaticamente.
 
 ## Uso
 

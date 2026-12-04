@@ -3,10 +3,10 @@
     "modules": {
         "markdown": {
             "requested": "markdown",
-            "resolved": "v0.0.0-20261001121257-55292d1aa5dc",
-            "revision": "55292d1aa5dc2ba79d53e3430306755a56d91b6b",
+            "resolved": "v0.0.0-20261203122316-6fde72e72165",
+            "revision": "6fde72e7216551fa1791a9af62d9012ac5e6aa25",
             "url": "https://github.com/vlang/markdown",
-            "hash": "842ef88063f94c3e3a53ce6853cd88dcf53d6963c279141a6ca176a5aad37c04"
+            "hash": "db4f71024b16553cc5b0d84fb05488f43180c4f1e573cf29d63fe505b54410f7"
         }
     }
 }

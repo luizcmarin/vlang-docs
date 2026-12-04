@@ -7,6 +7,7 @@ id = "learn"
 title = { en = "Learn", pt-br = "Aprender" }
 pages = [
     "introduction",
+    "quick-start",
     "installing-v-from-source",
     "upgrading-v-to-latest-version",
     "project-local-compiler-versions-with-vvmrc",
@@ -56,6 +57,27 @@ pages = [
 ]
 
 [[section]]
+id = "guides"
+title = { en = "Guides", pt-br = "Guias" }
+pages = [
+    "command-line-apps",
+    "files",
+    "http-client",
+    "web-api-with-veb",
+    "orm-sqlite",
+    "writing-tests",
+    "cross-compiling",
+    "publishing-a-package",
+]
+
+[[section]]
+id = "style"
+title = { en = "Style", pt-br = "Estilo" }
+pages = [
+    "effective-v",
+]
+
+[[section]]
 id = "tools"
 title = { en = "Tools", pt-br = "Ferramentas" }
 pages = [
@@ -79,4 +101,12 @@ pages = [
     "cross-compilation",
     "compiling-for-ios",
     "v-and-c",
+]
+
+[[section]]
+id = "reference"
+title = { en = "Reference", pt-br = "Referência" }
+pages = [
+    "compiler-errors",
+    "glossary",
 ]

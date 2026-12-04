@@ -14,8 +14,19 @@ struct HTMLTransformer {
 	slug     string
 	known    map[string]string // "area/pagina.md" -> "area/pagina.html"
 	alerts   map[string]string // tipo de quadro GitHub (NOTE, WARNING...) -> rotulo na lingua da pagina
+	// link_base: base dos links relativos que nao sao paginas do portal. Vazio = doc/ do
+	// repositorio do V (guia); nas paginas da API, a pasta do modulo no GitHub.
+	link_base string
+	// api_links/api_prefix: autolink de `modulo.simbolo` para a API (ver autolink()).
+	api_links  map[string]string
+	api_prefix string
+	// ids_from_html: calcula os ids a partir dos titulos do HTML, em vez de `headings`
+	// (READMEs da vlib: o markdown do V nem sempre segue o CommonMark nos titulos
+	// "setext", entao contar os titulos no fonte nao e confiavel).
+	ids_from_html bool
 mut:
 	content string
+	found   []mdutil.Heading // titulos encontrados no HTML (com ids_from_html)
 }
 
 fn (mut t HTMLTransformer) process() string {
@@ -24,6 +35,9 @@ fn (mut t HTMLTransformer) process() string {
 	t.prepare_v_and_c_code_for_playground()
 	t.add_anchors()
 	t.adjust_links()
+	if t.api_links.len > 0 {
+		t.content = autolink(t.content, t.api_links, t.api_prefix)
+	}
 
 	return t.content
 }
@@ -124,14 +138,29 @@ fn heading_level(line string) int {
 fn (mut t HTMLTransformer) add_anchors() {
 	mut result := ''
 	mut next := 0
+	mut seen := map[string]int{}
 	for line in t.content.split_into_lines() {
 		mut new_line := line
 		level := heading_level(line)
 		if level > 0 {
-			if next < t.headings.len {
-				id := t.headings[next].id
+			if t.ids_from_html || next < t.headings.len {
 				close := '</h${level}>'
 				inner := line[line.index('>') or { 0 } + 1..line.len - close.len]
+				mut id := ''
+				if t.ids_from_html {
+					text := html_text(inner)
+					base := mdutil.gh_slug(text)
+					n := seen[base]
+					seen[base] = n + 1
+					id = if n == 0 { base } else { '${base}-${n}' }
+					t.found << mdutil.Heading{
+						level: level
+						text:  text
+						id:    id
+					}
+				} else {
+					id = t.headings[next].id
+				}
 				anchor := if level >= 2 {
 					' <a href="#${id}" class="header-anchor" aria-hidden="true">#</a>'
 				} else {
@@ -144,7 +173,7 @@ fn (mut t HTMLTransformer) add_anchors() {
 		}
 		result += '${new_line}\n'
 	}
-	if next != t.headings.len {
+	if !t.ids_from_html && next != t.headings.len {
 		eprintln('aviso: ${t.area}/${t.slug}: ${next} titulos no HTML, ${t.headings.len} no markdown; ids podem estar desalinhados')
 	}
 	t.content = result
@@ -188,6 +217,8 @@ fn (mut t HTMLTransformer) adjust_links() {
 				new_link_content = link_content
 			} else if page := t.resolve_page_link(link_content) {
 				new_link_content = page
+			} else if t.link_base != '' && !link_content.starts_with('/') {
+				new_link_content = t.link_base + link_content
 			} else if link_content.starts_with('/') {
 				new_link_content = v_repo_url + link_content
 			} else if link_content.starts_with('../') {
@@ -206,4 +237,21 @@ fn (mut t HTMLTransformer) adjust_links() {
 	}
 
 	t.content = result
+}
+
+// html_text: texto de um trecho de HTML (sem tags, entidades basicas decodificadas).
+fn html_text(h string) string {
+	mut out := []u8{cap: h.len}
+	mut in_tag := false
+	for c in h {
+		if c == `<` {
+			in_tag = true
+		} else if c == `>` && in_tag {
+			in_tag = false
+		} else if !in_tag {
+			out << c
+		}
+	}
+	return out.bytestr().replace_each(['&lt;', '<', '&gt;', '>', '&quot;', '"', '&#39;', "'", '&amp;',
+		'&']).trim_space()
 }

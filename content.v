@@ -9,7 +9,13 @@ module main
 //     (a pagina mostra um aviso e o selo "EN", nunca fica vazia);
 //   - se a traducao existe mas o `translation_of_hash` dela difere do
 //     `source_hash` do EN atual, a pagina e marcada como `stale`.
+//
+// Pagina escrita no portal (sem `source` no cabecalho, Fase 5) nao tem hash do
+// upstream: o `source_hash` dela e o sha256 do proprio corpo EN (16 hex), e a
+// traducao guarda esse valor em `translation_of_hash`. O build lista as
+// traducoes desatualizadas com o hash esperado.
 import os
+import crypto.sha256
 import toml
 import mdutil
 
@@ -99,6 +105,13 @@ fn read_page(path string, area string, slug string, lang string) !(Page, toml.Do
 	text := os.read_file(path)!
 	fm, body := split_front_matter(text, path)!
 	title := fm.value('title').string()
+	mut source_hash := fm_str(fm, 'source_hash')
+	if lang == 'en' && fm_str(fm, 'source') == '' {
+		if source_hash != '' {
+			return error('${path}: pagina do portal (sem "source") nao leva "source_hash": ele e calculado do corpo')
+		}
+		source_hash = body_hash(body)
+	}
 	if title == '' {
 		return error('${path}: o cabecalho nao tem "title"')
 	}
@@ -110,8 +123,24 @@ fn read_page(path string, area string, slug string, lang string) !(Page, toml.Do
 		headings:    mdutil.scan_headings(body)
 		rel:         '${area}/${slug}.md'
 		src_lang:    lang
-		source_hash: fm.value('source_hash').string()
+		source_hash: source_hash
 	}, fm
+}
+
+// fm_str le uma chave texto do cabecalho; chave ausente da '' (o `string()` de um
+// valor ausente daria o texto "Any(toml.Null{})").
+fn fm_str(fm toml.Doc, key string) string {
+	v := fm.value(key)
+	if v is toml.Null {
+		return ''
+	}
+	return v.string()
+}
+
+// body_hash e o hash de uma pagina escrita no portal: o corpo sem as linhas em
+// branco das pontas (o cabecalho ja normaliza o fim de linha para LF).
+fn body_hash(body string) string {
+	return sha256.hexhash(body.trim_space())[..16]
 }
 
 fn load_en(root string, sections []Section) ![]Page {
@@ -143,7 +172,10 @@ fn load_translated(root string, lang string, en []Page) ![]Page {
 			continue
 		}
 		p, fm := read_page(path, e.area, e.slug, lang)!
-		of_hash := fm.value('translation_of_hash').string()
+		of_hash := fm_str(fm, 'translation_of_hash')
+		if of_hash != e.source_hash {
+			eprintln('aviso: ${lang}/${e.rel} desatualizada (translation_of_hash = "${e.source_hash}" quando estiver em dia)')
+		}
 		pages << Page{
 			...p
 			source_hash: e.source_hash
@@ -177,51 +209,69 @@ fn warn_unlisted(root string, lang string, pages []Page) {
 // UI sao os textos da interface (i18n/<lingua>.toml). Cada chave do TOML e um campo:
 // os templates usam `@{ui.campo}`, entao um campo inexistente e erro de compilacao.
 struct UI {
-	site_name           string
-	site_title          string
-	skip_to_content     string
-	menu                string
-	close               string
-	home                string
-	language            string
-	theme               string
-	search_label        string
-	search_placeholder  string
-	search_no_results   string
-	search_loading      string
-	search_hint         string
-	search_en_only      string
-	sections_nav        string
-	pages_nav           string
-	on_this_page        string
-	breadcrumb          string
-	edit_on_github      string
-	prev_page           string
-	next_page           string
-	v_version           string
-	untranslated_badge  string
-	notice_untranslated string
-	notice_stale        string
-	notice_original     string
-	code_try            string
-	code_try_title      string
-	code_copy_title     string
-	code_copied         string
-	home_title          string
-	home_lead           string
-	home_see_all        string
-	home_pages          string
-	footer_content      string
-	footer_mascot       string
-	footer_fonts        string
-	footer_source       string
-	notfound_title      string
-	notfound_text       string
-	alert_note          string
-	alert_tip           string
-	alert_important     string
-	alert_warning       string
-	alert_caution       string
+	site_name            string
+	site_title           string
+	skip_to_content      string
+	menu                 string
+	close                string
+	home                 string
+	language             string
+	theme                string
+	search_label         string
+	search_placeholder   string
+	search_no_results    string
+	search_loading       string
+	search_hint          string
+	search_en_only       string
+	sections_nav         string
+	pages_nav            string
+	on_this_page         string
+	breadcrumb           string
+	edit_on_github       string
+	prev_page            string
+	next_page            string
+	v_version            string
+	untranslated_badge   string
+	notice_untranslated  string
+	notice_stale         string
+	notice_original      string
+	code_try             string
+	code_try_title       string
+	code_copy_title      string
+	code_copied          string
+	home_title           string
+	home_lead            string
+	home_see_all         string
+	home_pages           string
+	footer_content       string
+	footer_mascot        string
+	footer_fonts         string
+	footer_source        string
+	notfound_title       string
+	notfound_text        string
+	alert_note           string
+	alert_tip            string
+	alert_important      string
+	alert_warning        string
+	alert_caution        string
+	api_title            string
+	api_lead             string
+	api_module           string
+	api_modules          string
+	api_constants        string
+	api_functions        string
+	api_types            string
+	api_methods          string
+	api_example          string
+	api_examples         string
+	api_source           string
+	api_view_source      string
+	api_deprecated       string
+	api_platforms_only   string
+	api_platforms_except string
+	api_platforms_unix   string
+	api_and              string
+	api_notice_en        string
 }
 
 // load_ui le i18n/<lingua>.toml de cada lingua. Chave faltando (campo vazio) e erro,

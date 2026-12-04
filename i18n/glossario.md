@@ -16,6 +16,7 @@ anotar aqui e usar igual em todas as páginas.
   ela existe e é usada por programadores brasileiros.
 - **Quadros** `> [!NOTE]`, `> [!WARNING]` etc.: a marca fica em inglês (o tema traduz o rótulo); o texto é traduzido.
 - **Cabeçalho:** `title` traduzido, `source` igual ao EN e `translation_of_hash` = `source_hash` do EN traduzido.
+  Página escrita no portal (sem `source`): `translation_of_hash` = o hash que o build mostra no aviso.
 
 ## Termos que ficam em inglês
 
@@ -92,3 +93,12 @@ anotar aqui e usar igual em todas as páginas.
 | cross-compilation | compilação cruzada |
 | contributor | colaborador(a) |
 | maintainable | fácil de manter |
+| embedding / embedded struct | embutir / struct embutida |
+| hot code reloading | recarga a quente (hot code reloading) |
+| C interop | interop com C |
+| request / response (HTTP) | requisição / resposta |
+| to-do (exemplo) | tarefa |
+| Effective V | V eficaz |
+| checker, fmt, vet | ficam em inglês (nomes das etapas e ferramentas) |
+| warning / notice (do compilador) | aviso / nota; a mensagem citada fica em inglês |
+| toolchain | conjunto de ferramentas (C) |

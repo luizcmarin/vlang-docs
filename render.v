@@ -16,6 +16,8 @@ import mdutil
 
 const edit_base_url = 'https://github.com/luizcmarin/vlang-docs/edit/portal/content'
 const repo_url = 'https://github.com/luizcmarin/vlang-docs/tree/portal'
+// modulos mostrados no cartao "API" da home
+const home_api_modules = ['builtin', 'os', 'strings', 'time', 'json2', 'net.http']
 
 // Links usados pelos templates (textos ja escapados).
 struct NavLink {
@@ -24,6 +26,7 @@ struct NavLink {
 	active bool
 	en     bool // pagina ainda sem traducao (so no PT)
 	count  int
+	unit   string    // o que `count` conta (home: "paginas", "modulos")
 	items  []NavLink // paginas da secao (usado na home)
 }
 
@@ -69,6 +72,17 @@ struct Site {
 	vversion    string
 	update_time time.Time
 	site_root   string
+	api         ApiData
+}
+
+fn (s Site) alert_labels(ui UI) map[string]string {
+	return {
+		'NOTE':      ui.alert_note
+		'TIP':       ui.alert_tip
+		'IMPORTANT': ui.alert_important
+		'WARNING':   ui.alert_warning
+		'CAUTION':   ui.alert_caution
+	}
 }
 
 fn esc(s string) string {
@@ -115,6 +129,14 @@ fn (s Site) section_links(pages []Page, lang Lang, active_area string, prefix st
 			count:  first.len
 		}
 	}
+	if s.api.enabled() {
+		links << NavLink{
+			title:  esc(s.ui[lang.code].api_title)
+			url:    prefix + 'api/index.html'
+			active: active_area == 'api'
+			count:  s.api.modules.len
+		}
+	}
 	return links
 }
 
@@ -146,7 +168,11 @@ fn (s Site) build_lang(lang Lang, pages []Page, out string) ! {
 		write_output_file(out, '${lang.code}/${page.url()}', html)!
 	}
 	write_output_file(out, '${lang.code}/index.html', s.render_home(lang, ui, ui_json_text, pages))!
-	write_output_file(out, '${lang.code}/search-index.json', build_search_index(pages, lang))!
+	mut extra := []SearchEntry{}
+	if s.api.enabled() {
+		extra = s.build_api(lang, ui, ui_json_text, pages, out)!
+	}
+	write_output_file(out, '${lang.code}/search-index.json', build_search_index(pages, lang, extra))!
 }
 
 fn (s Site) render_page(lang Lang, ui UI, ui_json_text string, pages []Page, page Page, prev_page Page, next_page Page, known map[string]string) string {
@@ -200,21 +226,18 @@ fn (s Site) render_page(lang Lang, ui UI, ui_json_text string, pages []Page, pag
 	}
 
 	mut transformer := HTMLTransformer{
-		content:  markdown.to_html(mdutil.strip_explicit_ids(page.body))
-		headings: page.headings
-		area:     page.area
-		known:    known
-		slug:     page.slug
-		alerts:   {
-			'NOTE':      ui.alert_note
-			'TIP':       ui.alert_tip
-			'IMPORTANT': ui.alert_important
-			'WARNING':   ui.alert_warning
-			'CAUTION':   ui.alert_caution
-		}
+		content:    markdown.to_html(mdutil.strip_explicit_ids(page.body))
+		headings:   page.headings
+		area:       page.area
+		known:      known
+		slug:       page.slug
+		alerts:     s.alert_labels(ui)
+		api_links:  s.api.links
+		api_prefix: '../api/'
 	}
 	content := transformer.process()
 	edit_url := '${edit_base_url}/${page.src_lang}/${page.rel}'
+	edit_label := ui.edit_on_github
 	commit_full := s.commit
 	commit_short := s.commit#[..7]
 	vversion := s.vversion
@@ -245,6 +268,25 @@ fn (s Site) render_home(lang Lang, ui UI, ui_json_text string, pages []Page) str
 			title: esc(s.section_title(sec, lang))
 			url:   list[0].url()
 			count: list.len
+			unit:  esc(ui.home_pages)
+			items: items
+		}
+	}
+	if s.api.enabled() {
+		mut items := []NavLink{}
+		for name in home_api_modules {
+			if s.api.modules.any(it.name == name) {
+				items << NavLink{
+					title: esc(name)
+					url:   'api/${name}.html'
+				}
+			}
+		}
+		cards << NavLink{
+			title: esc(ui.api_title)
+			url:   'api/index.html'
+			count: s.api.modules.len
+			unit:  esc(ui.api_modules)
 			items: items
 		}
 	}
