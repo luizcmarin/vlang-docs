@@ -14,8 +14,8 @@ import time
 import markdown
 import mdutil
 
-const edit_base_url = 'https://github.com/luizcmarin/vlang-docs/edit/portal/content'
-const repo_url = 'https://github.com/luizcmarin/vlang-docs/tree/portal'
+const edit_base_url = 'https://github.com/luizcmarin/vlang-docs/edit/main/content'
+const repo_url = 'https://github.com/luizcmarin/vlang-docs/tree/main'
 // modulos mostrados no cartao "API" da home
 const home_api_modules = ['builtin', 'os', 'strings', 'time', 'json2', 'net.http']
 
@@ -28,6 +28,7 @@ struct NavLink {
 	count  int
 	unit   string    // o que `count` conta (home: "paginas", "modulos")
 	items  []NavLink // paginas da secao (usado na home)
+	subs   []NavLink // subtopicos (titulos nivel 2) da pagina, na barra lateral
 }
 
 fn (n NavLink) has_url() bool {
@@ -191,6 +192,10 @@ fn (s Site) render_page(lang Lang, ui UI, ui_json_text string, pages []Page, pag
 				url:    '${p.slug}.html'
 				active: p.slug == page.slug
 				en:     p.fallback && lang.code != 'en'
+				subs:   p.headings.filter(it.level == 2).map(NavLink{
+					title: esc(mdutil.plain_title(it.text))
+					url:   '${p.slug}.html#${it.id}'
+				})
 			}
 		}
 	}

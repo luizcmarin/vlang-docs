@@ -17,7 +17,15 @@
             <p class="sidebar-title">@{section_title}</p>
             <ul class="tree">
                 @for t in tree
-                <li><a href="@{t.url}"@{t.current()}>@{t.title}@{t.badge(ui)}</a></li>
+                <li><a href="@{t.url}"@{t.current()}>@{t.title}@{t.badge(ui)}</a>
+                    @if t.subs.len > 0
+                    <ul class="tree-subs">
+                        @for st in t.subs
+                        <li><a href="@{st.url}">@{st.title}</a></li>
+                        @end
+                    </ul>
+                    @end
+                </li>
                 @end
             </ul>
         </nav>
