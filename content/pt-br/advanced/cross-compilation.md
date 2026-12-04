@@ -131,11 +131,11 @@ roda:
   valor desses precisa seguir o destino, escolha-o com `$if`s de instrução numa função usada
   sob `$if cross ?`, como a `vlib/builtin` faz com `min_int`, `max_int` e os thunks de closure.
 * Um `$if` no escopo do arquivo contendo *declarações*. Uma função, tipo, constante ou
-  variável
-  global não pode ser envolvida em `#if` pelo backend; então só o ramo da máquina atual é
-  gerado. Já as diretivas (`#include`, `#flag`) escritas no escopo do arquivo *são* mantidas de
-  todos os ramos e protegidas, e é isso que torna os cabeçalhos portáveis.
-* [Arquivos específicos de ambiente](../language/conditional-compilation.md#environment-specific-files).
+  variável global não pode ser envolvida em `#if` pelo backend; então só o ramo da máquina
+  atual é gerado. Já as diretivas (`#include`, `#flag`) escritas no escopo do arquivo *são*
+  mantidas de todos os ramos e protegidas, e é isso que torna os cabeçalhos portáveis.
+* [Arquivos específicos de
+  ambiente](../language/conditional-compilation.md#environment-specific-files).
   Um módulo dividido em `x_linux.c.v` e `x_darwin.c.v` contribui só com a variante da máquina
   que gera o código; por isso, gere o C portável na plataforma cujas variantes são as
   portáveis.

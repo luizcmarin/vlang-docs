@@ -11,6 +11,9 @@
 //   v run tools/sync.v --docs ../vlang/doc/docs.md --write    # grava secoes novas (e nav.toml, se faltar)
 //   v run tools/sync.v --docs ../vlang/doc/docs.md --write --update-changed
 //                                                            # tambem regrava secoes que mudaram no upstream
+//   v run tools/sync.v --docs ../vlang/doc/docs.md --report sync.md
+//                                                            # grava o relatorio em Markdown, so se algo mudou
+//                                                            # (o workflow semanal abre a issue com ele)
 //
 // Sem --update-changed, paginas que mudaram no upstream so sao listadas:
 // elas podem ter edicoes locais (e traducoes PT-BR) que nao devem ser perdidas.
@@ -86,6 +89,8 @@ struct Options {
 	nav            string = 'nav.toml'
 	write          bool
 	update_changed bool
+	report         string
+	upstream       string // so entra no relatorio: de onde veio o docs.md (ex.: vlang/vlang@abc123)
 }
 
 fn main() {
@@ -131,6 +136,9 @@ fn main() {
 	println('iguais            : ${st.same}')
 	println('removidas         : ${st.removed.len}')
 	println('nav.toml          : ${nav_state}')
+	for t in st.new_pages {
+		println('  nova no upstream: ${t}')
+	}
 	for t in st.changed {
 		println('  mudou no upstream: ${t}')
 	}
@@ -140,6 +148,55 @@ fn main() {
 	if !opt.write && (st.new_pages.len > 0 || st.changed.len > 0) {
 		println('(relatorio apenas; use --write para gravar)')
 	}
+	if opt.report != '' {
+		if os.exists(opt.report) {
+			os.rm(opt.report) or { panic(err) }
+		}
+		if st.new_pages.len + st.changed.len + st.removed.len > 0 {
+			os.write_file(opt.report, st.markdown(opt)) or { panic(err) }
+			println('relatorio         : ${opt.report}')
+		}
+	}
+}
+
+// markdown e o relatorio para a issue do workflow semanal (o texto e para o dono do fork).
+fn (st Stats) markdown(opt Options) string {
+	mut sb := []string{}
+	origem := if opt.upstream != '' { '`${opt.upstream}`' } else { 'o docs.md' }
+	sb << 'O `tools/sync.v` comparou as paginas de `content/en/` com ${origem}.'
+	sb << ''
+	lists := [
+		['Secoes novas no upstream', 'nao existem em `content/en/`'],
+		['Secoes que mudaram no upstream', 'o `source_hash` nao bate'],
+		['Paginas sem secao no docs.md', 'removidas ou renomeadas no upstream'],
+	]
+	items := [st.new_pages, st.changed, st.removed]
+	for i, l in lists {
+		if items[i].len == 0 {
+			continue
+		}
+		sb << '### ${l[0]} (${items[i].len})'
+		sb << ''
+		sb << '_${l[1]}_'
+		sb << ''
+		for t in items[i] {
+			sb << '- `${t.all_before('  (')}`' + if t.contains('  (') {
+				' ${t.all_after('  ')}'
+			} else {
+				''
+			}
+		}
+		sb << ''
+	}
+	sb << '### Como trazer'
+	sb << ''
+	sb << '```sh'
+	sb << 'v run tools/sync.v --docs ../vlang/doc/docs.md --write --update-changed'
+	sb << '```'
+	sb << ''
+	sb << 'Depois: conferir o diff, acertar o `nav.toml` (pagina nova ou removida) e atualizar as'
+	sb << 'traducoes em `content/pt-br/` que o build marcar como desatualizadas.'
+	return sb.join('\n') + '\n'
 }
 
 // ---------------------------------------------------------------- leitura

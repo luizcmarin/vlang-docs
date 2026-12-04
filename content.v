@@ -3,7 +3,8 @@ module main
 // Carga do conteudo: nav.toml + content/<lingua>/<secao>/<pagina>.md.
 //
 // O EN e a fonte da verdade: toda pagina listada no nav.toml TEM que existir em
-// content/en/. As outras linguas sao opcionais, pagina a pagina:
+// content/en/, e todo arquivo de content/<lingua>/ TEM que estar no nav.toml (senao nao
+// seria publicado). As outras linguas sao opcionais, pagina a pagina:
 //   - se existe content/<lingua>/<secao>/<pagina>.md, ela e usada;
 //   - senao o gerador usa o texto EN e marca a pagina como `fallback`
 //     (a pagina mostra um aviso e o selo "EN", nunca fica vazia);
@@ -80,10 +81,19 @@ fn load_nav(path string) ![]Section {
 		if 'en' !in titles {
 			return error('nav.toml: a secao "${id}" nao tem titulo em en')
 		}
+		if sections.any(it.id == id) {
+			return error('nav.toml: a secao "${id}" aparece duas vezes')
+		}
+		slugs := sec.value('pages').array().map(it.string())
+		for i, slug in slugs {
+			if slug in slugs[..i] {
+				return error('nav.toml: "${id}/${slug}" aparece duas vezes')
+			}
+		}
 		sections << Section{
 			id:     id
 			titles: titles
-			slugs:  sec.value('pages').array().map(it.string())
+			slugs:  slugs
 		}
 	}
 	return sections
@@ -155,7 +165,7 @@ fn load_en(root string, sections []Section) ![]Page {
 			pages << p
 		}
 	}
-	warn_unlisted(root, 'en', pages)
+	check_unlisted(root, 'en', pages)!
 	return pages
 }
 
@@ -182,17 +192,19 @@ fn load_translated(root string, lang string, en []Page) ![]Page {
 			stale:       of_hash == '' || of_hash != e.source_hash
 		}
 	}
-	warn_unlisted(root, lang, pages)
+	check_unlisted(root, lang, pages)!
 	return pages
 }
 
-// warn_unlisted avisa sobre arquivos em content/<lingua>/ que o nav.toml nao lista.
-fn warn_unlisted(root string, lang string, pages []Page) {
+// check_unlisted recusa arquivo em content/<lingua>/ que o nav.toml nao lista: ele nao
+// seria publicado (e na traducao, quase sempre e um nome que nao bate com o do EN).
+fn check_unlisted(root string, lang string, pages []Page) ! {
 	mut listed := map[string]bool{}
 	for p in pages {
 		listed[p.rel] = true
 	}
 	base := os.join_path(root, lang)
+	mut unlisted := []string{}
 	for area in os.ls(base) or { [] } {
 		dir := os.join_path(base, area)
 		if !os.is_dir(dir) {
@@ -200,9 +212,12 @@ fn warn_unlisted(root string, lang string, pages []Page) {
 		}
 		for f in os.ls(dir) or { [] } {
 			if f.ends_with('.md') && '${area}/${f}' !in listed {
-				eprintln('aviso: ${lang}/${area}/${f} nao esta no nav.toml (nao sera publicada)')
+				unlisted << '${lang}/${area}/${f}'
 			}
 		}
+	}
+	if unlisted.len > 0 {
+		return error('fora do nav.toml (nao seriam publicadas): ${unlisted.join(', ')}')
 	}
 }
 

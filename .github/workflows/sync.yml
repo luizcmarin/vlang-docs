@@ -1,0 +1,73 @@
+# Toda semana, compara as paginas de content/en/ com o doc/docs.md do vlang/vlang (master) e
+# mantem uma issue NESTE fork com as secoes novas, mudadas ou removidas no upstream.
+#
+# - Nada e gravado no repositorio: o tools/sync.v roda so como relatorio.
+# - Com diferenca: abre a issue (rotulo `sync-upstream`) ou atualiza o texto da que ja esta aberta.
+#   Sem diferenca: fecha a issue aberta, se houver.
+# - O agendamento so dispara a partir do branch padrao do repositorio (por isso o checkout
+#   pede o `portal` explicitamente). As issues precisam estar ativas no fork.
+name: Sync com o upstream
+
+on:
+  schedule:
+    - cron: '0 9 * * 1' # segunda-feira, 06:00 em Brasilia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do portal (branch portal)
+        uses: actions/checkout@v4
+        with:
+          ref: portal
+
+      - name: Checkout do V (vlang/vlang, master)
+        uses: actions/checkout@v4
+        with:
+          repository: vlang/vlang
+          ref: master
+          path: vlang
+
+      - name: Compilar o V
+        run: |
+          cd vlang
+          make
+          ./v version
+
+      - name: Comparar com o docs.md
+        run: |
+          ./vlang/v run tools/sync.v --docs vlang/doc/docs.md --report sync.md \
+            --upstream "vlang/vlang@$(git -C vlang rev-parse --short HEAD)"
+
+      - name: Abrir, atualizar ou fechar a issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          rotulo=sync-upstream
+          titulo='Sincronizar com o docs.md do upstream'
+          aberta=$(gh issue list --label "$rotulo" --state open --json number --jq '.[0].number // empty')
+          if [ -f sync.md ]; then
+            gh label create "$rotulo" --color 5D87BF \
+              --description 'Secoes do docs.md que mudaram no upstream' --force
+            if [ -n "$aberta" ]; then
+              gh issue edit "$aberta" --body-file sync.md
+              echo "issue #$aberta atualizada"
+            else
+              gh issue create --title "$titulo" --label "$rotulo" --body-file sync.md
+            fi
+          elif [ -n "$aberta" ]; then
+            gh issue close "$aberta" --comment 'O content/en/ esta em dia com o docs.md do upstream.'
+            echo "issue #$aberta fechada"
+          else
+            echo 'em dia com o upstream; nada a fazer'
+          fi
