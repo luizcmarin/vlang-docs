@@ -22,7 +22,7 @@ Plano completo: `notes/2026-12-02-plano-documentacao.md` no workspace.
 | `tools/check_md.v` | Roda o `v check-md` sobre `content/` (exemplos, tamanho de linha, ancoras), entendendo o `{#id}` |
 | `templates/` | `page.html`, `home.html`, `404.html`, `partials/`; `assets/` (CSS, JS, fontes Noto, logo, Veasel, CodeMirror) |
 | `.github/workflows/pages.yml` | Build e deploy no GitHub Pages do fork; so publica se o build, o `check_links` e o `check_md` passarem |
-| `.github/workflows/sync.yml` | Toda semana compara `content/en/` com o `docs.md` do `vlang/vlang` e mantem uma issue no fork com o que mudou |
+| `.github/workflows/sync.yml` | Toda semana compara `content/en/` com o `docs.md` do `vlang/v` e mantem uma issue no fork com o que mudou |
 
 O site gerado tem esta forma (links relativos, funciona em qualquer subcaminho):
 
@@ -111,6 +111,6 @@ v run tools/sync.v --docs ../vlang/doc/docs.md --write --update-changed
 Por padrao, paginas que mudaram no upstream so sao listadas: elas podem ter edicoes locais
 e traducoes que nao devem ser perdidas.
 
-O workflow `sync.yml` roda o relatorio toda segunda contra o `master` do `vlang/vlang`, com
+O workflow `sync.yml` roda o relatorio toda segunda contra o `master` do `vlang/v`, com
 `--report sync.md` (grava o relatorio em Markdown so quando algo mudou), e abre ou atualiza a
 issue `sync-upstream` deste fork; quando tudo volta a bater, ele fecha a issue.

@@ -1,4 +1,4 @@
-# Toda semana, compara as paginas de content/en/ com o doc/docs.md do vlang/vlang (master) e
+# Toda semana, compara as paginas de content/en/ com o doc/docs.md do vlang/v (master) e
 # mantem uma issue NESTE fork com as secoes novas, mudadas ou removidas no upstream.
 #
 # - Nada e gravado no repositorio: o tools/sync.v roda so como relatorio.
@@ -28,10 +28,10 @@ jobs:
       - name: Checkout do portal (main)
         uses: actions/checkout@v4
 
-      - name: Checkout do V (vlang/vlang, master)
+      - name: Checkout do V (vlang/v, master)
         uses: actions/checkout@v4
         with:
-          repository: vlang/vlang
+          repository: vlang/v
           ref: master
           path: vlang
 
@@ -44,7 +44,7 @@ jobs:
       - name: Comparar com o docs.md
         run: |
           ./vlang/v run tools/sync.v --docs vlang/doc/docs.md --report sync.md \
-            --upstream "vlang/vlang@$(git -C vlang rev-parse --short HEAD)"
+            --upstream "vlang/v@$(git -C vlang rev-parse --short HEAD)"
 
       - name: Abrir, atualizar ou fechar a issue
         env:

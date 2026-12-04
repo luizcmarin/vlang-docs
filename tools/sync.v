@@ -90,7 +90,7 @@ struct Options {
 	write          bool
 	update_changed bool
 	report         string
-	upstream       string // so entra no relatorio: de onde veio o docs.md (ex.: vlang/vlang@abc123)
+	upstream       string // so entra no relatorio: de onde veio o docs.md (ex.: vlang/v@abc123)
 }
 
 fn main() {
