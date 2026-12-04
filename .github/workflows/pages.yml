@@ -1,7 +1,7 @@
 # Publica o portal no GitHub Pages deste fork (https://<usuario>.github.io/vlang-docs/).
 #
-# - Fonte do Pages: "GitHub Actions" (Settings > Pages). NUNCA configurar o Pages a partir do
-#   branch `main`: ele tem o CNAME docs.vlang.io (conteudo gerado do upstream).
+# - Fonte do Pages: "GitHub Actions" (Settings > Pages), sem dominio proprio. O `main` deste
+#   fork e o portal (nao e mais a copia do site do upstream, que tinha o CNAME docs.vlang.io).
 # - O compilador, a vlib e o docs.md vem do `master` do fork luizcmarin/vlang (espelho do upstream).
 # - Este arquivo so tem efeito depois de enviado ao fork e com o Pages ativado.
 # - So publica se os dois jobs passarem: `build` (o gerador recusa pagina fora do nav.toml e
@@ -11,7 +11,7 @@ name: Pages
 
 on:
   push:
-    branches: [portal]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do portal (branch portal)
+      - name: Checkout do portal (main)
         uses: actions/checkout@v4
 
       - name: Checkout do V (fork, master)
@@ -61,7 +61,7 @@ jobs:
   check-md:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do portal (branch portal)
+      - name: Checkout do portal (main)
         uses: actions/checkout@v4
 
       - name: Checkout do V (fork, master)

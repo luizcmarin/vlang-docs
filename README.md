@@ -1,7 +1,7 @@
-# Portal de documentacao do V (branch `portal`)
+# Portal de documentacao do V
 
-Gerador do portal bilingue (EN + PT-BR) da documentacao do V. Este branch parte do
-`generator` de [vlang/docs](https://github.com/vlang/docs), mas o conteudo nao e mais
+Gerador do portal bilingue (EN + PT-BR) da documentacao do V. O `main` deste fork parte do
+branch `generator` de [vlang/docs](https://github.com/vlang/docs), mas o conteudo nao e mais
 baixado do upstream a cada build: ele vive aqui, dividido em um arquivo por topico.
 
 Plano completo: `notes/2026-12-02-plano-documentacao.md` no workspace.

@@ -4,8 +4,8 @@
 # - Nada e gravado no repositorio: o tools/sync.v roda so como relatorio.
 # - Com diferenca: abre a issue (rotulo `sync-upstream`) ou atualiza o texto da que ja esta aberta.
 #   Sem diferenca: fecha a issue aberta, se houver.
-# - O agendamento so dispara a partir do branch padrao do repositorio (por isso o checkout
-#   pede o `portal` explicitamente). As issues precisam estar ativas no fork.
+# - O agendamento so dispara a partir do branch padrao do repositorio (o `main`). As issues
+#   precisam estar ativas no fork.
 name: Sync com o upstream
 
 on:
@@ -25,10 +25,8 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout do portal (branch portal)
+      - name: Checkout do portal (main)
         uses: actions/checkout@v4
-        with:
-          ref: portal
 
       - name: Checkout do V (vlang/vlang, master)
         uses: actions/checkout@v4

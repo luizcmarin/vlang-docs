@@ -1,0 +1,8 @@
+# Mantem em dia as actions dos workflows (checkout, pages...): o Dependabot abre um PR
+# por mes quando sai versao nova.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
